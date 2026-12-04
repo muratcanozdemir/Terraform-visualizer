@@ -2,8 +2,7 @@ import json
 from pathlib import Path
 
 import pytest
-
-from tfviz.site.parser import StateError, lineage, parse_state
+from parser_core import StateError, lineage, parse_state
 
 SAMPLE = (Path(__file__).parent / "sample.tfstate").read_text()
 

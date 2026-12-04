@@ -1,12 +1,33 @@
 body { font-family: system-ui, sans-serif; margin: 0; padding: 1rem; color: #222; background: #f6f6f9; }
 header { max-width: 1200px; margin: 0 auto; }
 h1 { margin: 0 0 .25rem; font-size: 1.4rem; }
+p { margin: .4rem 0; }
+.row { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; margin: .4rem 0; }
+#breadcrumbs button { border: 0; background: none; color: #4636c9; cursor: pointer; padding: 0 .2rem; font: inherit; }
 #graph { display: block; width: 100%; max-width: 1200px; margin: 0 auto; background: #fff; border: 1px solid #ddd; border-radius: 8px; }
-.link { stroke: #999; stroke-width: 1.2; }
+.link { stroke: #aaa; fill: none; }
+.link.added { stroke: #2e9e44; }
+.link.removed { stroke: #d1342f; stroke-dasharray: 4 3; }
 .node { cursor: pointer; }
-.node circle { fill: #5c4ee5; }
-.node.data circle { fill: #2a9d8f; }
-.node text { font-size: 11px; }
-.node.selected circle { fill: #e76f51; stroke: #222; stroke-width: 2; }
+.node circle, .node rect { fill: #5c4ee5; stroke: #fff; stroke-width: 1.5; }
+.node.data circle, .node.data rect { fill: #2a9d8f; }
+.node.module rect { fill: #e8e6fb; stroke: #5c4ee5; }
+.node.external circle, .node.external rect { fill: #eee; stroke: #999; stroke-dasharray: 3 3; }
+.node text, .cell-label { font-size: 11px; }
+.node .badge { font-size: 10px; fill: #555; }
+.node.selected circle, .node.selected rect { stroke: #222; stroke-width: 3; }
+.added circle, .added > rect, rect.cell.added, .swatch.added { fill: #2e9e44; }
+.changed circle, .changed > rect, rect.cell.changed, .swatch.changed { fill: #e9a100; }
+.replaced circle, .replaced > rect, .swatch.replaced { fill: #8e3fbf; }
+.removed circle, .removed > rect, rect.cell.removed, .swatch.removed { fill: #d1342f; }
+.drifted circle, .drifted > rect, .swatch.drifted { fill: #1f77d0; }
+.node.module.added rect { fill: #d9f2de; stroke: #2e9e44; }
+.node.module.changed rect { fill: #fdf0cc; stroke: #e9a100; }
+.node.module.removed rect { fill: #fadbda; stroke: #d1342f; }
+.node.module.replaced rect { fill: #eedcf7; stroke: #8e3fbf; }
+.node.module.drifted rect { fill: #d8eafa; stroke: #1f77d0; }
+rect.cell { fill: #5c4ee5; }
+.grid { stroke: #eee; }
 .dim { opacity: .12; }
 #arrow path { fill: #999; }
+.swatch-box { display: inline-block; vertical-align: middle; margin: 0 .3rem 0 .8rem; }

@@ -8,7 +8,17 @@ def test_serves_every_site_file():
     with create_server(0) as server:
         Thread(target=server.serve_forever, daemon=True).start()
         try:
-            for name in ("", "app.js", "style.css", "parser.py"):
+            for name in (
+                "",
+                "app.js",
+                "style.css",
+                "parser_core.py",
+                "diff.py",
+                "views.py",
+                "bridge.py",
+                "examples/platform.tfstate",
+                "examples/platform-drifted.tfstate",
+            ):
                 with urlopen(f"http://127.0.0.1:{server.server_port}/{name}") as response:
                     assert response.status == 200
         finally:
