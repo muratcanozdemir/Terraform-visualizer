@@ -53,7 +53,10 @@ async function start() {
     else waiting.resolve(data.result);
   };
   worker.onerror = (event) => stopWorker(event.message || "The Python worker stopped.");
-  await call("start", { sources: Object.fromEntries(PYTHON_FILES.map((name, i) => [name, sources[i]])) });
+  await call("start", {
+    sources: Object.fromEntries(PYTHON_FILES.map((name, i) => [name, sources[i]])),
+    vendor: new URL("vendor/", document.baseURI).href,
+  });
   for (const id of CONTROLS) $(id).disabled = false;
   $("status").textContent = "Choose a file or open an example.";
 }

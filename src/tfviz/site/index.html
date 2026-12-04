@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <!-- connect-src blocks sending the state file to any other origin -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; connect-src 'self' https://cdn.jsdelivr.net; worker-src blob:; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; worker-src blob:; style-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Terraform State Visualizer</title>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -42,7 +42,7 @@
     <p id="details"></p>
   </header>
   <svg id="graph" viewBox="0 0 1200 800" aria-label="Resource dependency visualization"></svg>
-  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js" integrity="sha384-CjloA8y00+1SDAUkjs099PVfnY2KmDC2BZnws9kh8D/lX1s46w6EPhpXdqMfjK6i" crossorigin="anonymous"></script>
+  <script src="vendor/d3.min.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

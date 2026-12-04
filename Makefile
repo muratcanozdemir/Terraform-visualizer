@@ -1,9 +1,15 @@
-.PHONY: install run test lint build clean
+.PHONY: install vendor run test e2e lint build clean
 
 install:
 	uv sync
 
-run:
+vendor:
+	uv run python scripts/vendor.py
+
+e2e: vendor
+	uv run --group e2e pytest -o addopts= tests/e2e
+
+run: vendor
 	uv run terraform-state-visualizer
 
 test:
@@ -13,7 +19,7 @@ lint:
 	uv run ruff check
 	uv run ruff format --check
 
-build:
+build: vendor
 	uv build
 
 clean:
