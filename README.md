@@ -22,5 +22,9 @@ first, and delete the file afterwards: it can contain secrets.
 Pushes to `main` run the tests and publish `src/tfviz/site/` to GitHub Pages.
 One-time setup: repository Settings → Pages → Source: **GitHub Actions**.
 
-Publishing a GitHub release uploads the package to PyPI through trusted publishing
+## Release
+
+release-please keeps a release pull request open, based on
+[Conventional Commits](https://www.conventionalcommits.org/) (`fix:`, `feat:`).
+Merging it tags the release and uploads the package to PyPI through trusted publishing
 (workflow `ci.yaml`, environment `pypi`), so no API token is needed.
