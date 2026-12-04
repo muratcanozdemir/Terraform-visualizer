@@ -6,6 +6,12 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = ["ijson>=3.3"]
 
+[project.urls]
+Homepage = "https://muratcanozdemir.github.io/Terraform-visualizer/"
+Repository = "https://github.com/muratcanozdemir/Terraform-visualizer"
+Issues = "https://github.com/muratcanozdemir/Terraform-visualizer/issues"
+Changelog = "https://github.com/muratcanozdemir/Terraform-visualizer/blob/main/CHANGELOG.md"
+
 [project.scripts]
 terraform-state-visualizer = "tfviz.__main__:main"
 
