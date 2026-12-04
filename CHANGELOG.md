@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.2](https://github.com/muratcanozdemir/Terraform-visualizer/compare/v0.3.1...v0.3.2) (2026-12-04)
+
+
+### Bug Fixes
+
+* add MIT license ([#19](https://github.com/muratcanozdemir/Terraform-visualizer/issues/19)) ([c6aa2d8](https://github.com/muratcanozdemir/Terraform-visualizer/commit/c6aa2d845fc6850efc3641a7a63c87a479195d53))
+
 ## [0.3.1](https://github.com/muratcanozdemir/Terraform-visualizer/compare/v0.3.0...v0.3.1) (2026-12-04)
 
 
