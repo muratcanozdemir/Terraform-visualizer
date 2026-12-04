@@ -4,7 +4,7 @@ version = "0.2.0"
 description = "Browser-based dependency graph for Terraform state files"
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = ["ijson>=3.3"]
 
 [project.scripts]
 terraform-state-visualizer = "tfviz.__main__:main"
