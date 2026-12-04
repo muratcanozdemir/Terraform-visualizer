@@ -96,3 +96,24 @@ def test_open_another_keeps_the_older_state_for_comparing(page):
     expect(page.locator("#workspace")).to_be_hidden()
     page.set_input_files("#other-file", "src/tfviz/site/examples/platform-drifted.tfstate")
     expect(page.locator("#status")).to_contain_text("3 added, 6 changed, 3 removed")
+
+
+def test_provider_upgrade_scenario(page):
+    page.click("#example-upgrade")
+    expect(page.locator("#status")).to_contain_text("changed")
+    page.click("#tab-changes")
+    rows = page.locator("#report-rows tr")
+    expect(rows).to_have_count(10)
+    page.fill("#report-text", "moved to")
+    expect(rows).to_have_count(1)
+    expect(rows).to_contain_text("aws_s3_bucket_object")
+
+
+def test_title_returns_to_a_clean_start(page):
+    page.click("#example-diff")
+    expect(page.locator("#workspace")).to_be_visible()
+    page.click("h1 a")
+    expect(page.locator("#state-file")).to_be_enabled()
+    expect(page.locator("#start")).to_be_visible()
+    expect(page.locator("#workspace")).to_be_hidden()
+    expect(page.locator("g.node")).to_have_count(0)

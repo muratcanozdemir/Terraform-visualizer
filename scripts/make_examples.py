@@ -182,7 +182,80 @@ def examples() -> dict[str, str]:
     }
 
 
+def provider_upgrade(version: int) -> list[dict]:
+    """The same infrastructure as stored by AWS provider 3.x or 5.x.
+
+    Follows breaking changes from the 4.0 and 5.0 upgrade guides, much simplified.
+    """
+    new = version >= 5
+    out: list[dict] = []
+
+    def add(address, *deps, schema=0, count=1, **attributes):
+        found = resource(address, deps, count=count, **attributes)
+        for i, instance in enumerate(found["instances"]):
+            instance["schema_version"] = schema
+            instance["attributes"].setdefault("id", f"{address.rsplit('.', 1)[1]}-{i}")
+        found["provider"] = 'provider["registry.terraform.io/hashicorp/aws"]'
+        out.append(found)
+        return address
+
+    vpc = add("module.network.aws_vpc.main", schema=1, cidr_block="10.0.0.0/16")
+    subnet = add("module.network.aws_subnet.private", vpc, schema=1, count=3)
+    eip = "module.network.aws_eip.nat"
+    add(eip, vpc, count=3, **({"vpc": True, "domain": "vpc"} if new else {"vpc": True}))
+    add("module.network.aws_nat_gateway.main", eip, subnet, count=3)
+
+    sg = add("module.data.aws_security_group.database", vpc, schema=1, ingress=["5432"])
+    db_subnets = add("module.data.aws_db_subnet_group.main", subnet)
+    database = add(
+        "module.data.aws_db_instance.main",
+        sg, db_subnets,
+        schema=2 if new else 1,
+        engine="postgres",
+        **{"db_name" if new else "name": "orders"},
+    )  # fmt: skip
+    if new:  # 5.0 removed "name" in favour of "db_name"
+        for instance in out[-1]["instances"]:
+            del instance["attributes"]["name"]
+    cache_settings = (
+        {"num_cache_clusters": 2, "description": "sessions"}
+        if new
+        else {"number_cache_clusters": 2, "replication_group_description": "sessions"}
+    )
+    cache = add(
+        "module.data.aws_elasticache_replication_group.main",
+        sg, db_subnets,
+        schema=2 if new else 1,
+        **cache_settings,
+    )  # fmt: skip
+
+    bucket = add("module.storage.aws_s3_bucket.assets", bucket="assets", versioning=True)
+    # 4.0 moved bucket settings out into resources of their own
+    if new:
+        for kind in ("versioning", "acl", "server_side_encryption_configuration"):
+            add(f"module.storage.aws_s3_bucket_{kind}.assets", bucket, id="assets")
+        add("module.storage.aws_s3_bucket_lifecycle_configuration.assets", bucket, id="assets")
+    object_type = "aws_s3_object" if new else "aws_s3_bucket_object"
+    add(f"module.storage.{object_type}.index", bucket, id="index.html", key="index.html")
+
+    target = add("module.app.aws_lb_target_group.main", vpc)
+    group = add("module.app.aws_autoscaling_group.main", subnet, database, cache)
+    add(
+        "module.app.aws_autoscaling_attachment.main",
+        group, target,
+        **{"lb_target_group_arn" if new else "alb_target_group_arn": "arn:example"},
+    )  # fmt: skip
+    return out
+
+
+def upgrade_examples() -> dict[str, str]:
+    return {
+        "upgrade-aws-v3.tfstate": render(provider_upgrade(3), 7),
+        "upgrade-aws-v5.tfstate": render(provider_upgrade(5), 8),
+    }
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
-    for name, text in examples().items():
+    for name, text in {**examples(), **upgrade_examples()}.items():
         (OUT / name).write_text(text)

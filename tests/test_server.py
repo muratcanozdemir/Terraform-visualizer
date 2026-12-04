@@ -14,6 +14,7 @@ def test_serves_every_site_file():
                 "style.css",
                 "parser_core.py",
                 "diff.py",
+                "risk.py",
                 "configuration.py",
                 "report.py",
                 "views.py",
@@ -22,6 +23,8 @@ def test_serves_every_site_file():
                 "worker.js",
                 "examples/platform.tfstate",
                 "examples/platform-drifted.tfstate",
+                "examples/upgrade-aws-v3.tfstate",
+                "examples/upgrade-aws-v5.tfstate",
             ):
                 with urlopen(f"http://127.0.0.1:{server.server_port}/{name}") as response:
                     assert response.status == 200

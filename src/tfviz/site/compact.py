@@ -23,7 +23,7 @@ def encode(graph: dict, kind: str) -> dict:
             node["instances"],
         ]
         if kind != "state":
-            row += [node["status"], node["changes"], int(node["drift"])]
+            row += [node["status"], node["changes"], int(node["drift"]), node.get("flags", [])]
         nodes.append(row)
     edges = []
     for edge in graph["edges"]:
@@ -62,8 +62,9 @@ def decode(data: dict) -> tuple[dict, str]:
                 "instances": instances,
             }
             if kind != "state":
-                node["status"], node["changes"], *drift = change
-                node["drift"] = bool(drift and drift[0])
+                node["status"], node["changes"], *rest = change
+                node["drift"] = bool(rest and rest[0])
+                node["flags"] = rest[1] if len(rest) > 1 else []
             nodes.append(node)
         edges = []
         for source, target, *status in data["edges"]:

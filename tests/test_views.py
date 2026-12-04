@@ -1,7 +1,7 @@
 import json
 
 from bridge import load, view
-from make_examples import OUT, examples
+from make_examples import OUT, examples, upgrade_examples
 from parser_core import parse_state
 from views import layers, mark_implied, module_view
 
@@ -70,7 +70,7 @@ def test_layers_put_dependencies_first_and_survive_cycles():
 
 
 def test_committed_examples_are_current():
-    for name, text in examples().items():
+    for name, text in {**examples(), **upgrade_examples()}.items():
         assert (OUT / name).read_text() == text
 
 

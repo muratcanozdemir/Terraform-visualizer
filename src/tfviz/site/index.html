@@ -11,7 +11,7 @@
 </head>
 <body>
   <header class="bar">
-    <h1>Terraform State Visualizer</h1>
+    <h1><a href="./" title="Start over">Terraform State Visualizer</a></h1>
     <input type="search" id="search" list="matches" autocomplete="off" placeholder="Find a resource" aria-label="Find a resource" disabled hidden>
     <datalist id="matches"></datalist>
     <button type="button" id="new" hidden>Open another</button>
@@ -33,6 +33,7 @@
         <h2>Compare</h2>
         <label class="button" id="other-label">Add newer state<input type="file" id="other-file" class="sr" accept=".tfstate,.json" disabled></label>
         <button type="button" id="example-diff" disabled>Try a drift example</button>
+        <button type="button" id="example-upgrade" disabled>Try a provider upgrade</button>
         <p class="hint">Open the older state first.</p>
       </div>
       <p class="hint wide">Files stay in this browser tab. Nothing is uploaded.</p>

@@ -30,9 +30,12 @@ memory.
 
 For a diff or plan, the **Changes** tab lists every change, can be filtered and
 sorted, and downloads as Markdown. Click a resource to see its blast radius: everything
-that depends on it, by module. The **risk** column is a hint from the resource type
-alone: `data loss` when stateful resources are removed or replaced, `access` for changes
-to security groups, IAM, policies and the like. The graph exports as SVG or PNG.
+that depends on it, by module. **Risk** flags are hints, not a review. From values: `data loss`, `exposed to internet`,
+`public access unblocked`, `wildcard permissions`, `encryption off`, `protection off`,
+`retention reduced`. From what happened and the resource type: `replacement`,
+`moved: check import`, `access`, `argument removed`, `schema change`. Only the labels are
+shown, never the values. Rules cover common AWS attribute names; other providers get
+mostly the type-based flags. No flag does not mean safe. The graph exports as SVG or PNG.
 
 ### Drift check in CI
 
@@ -67,6 +70,15 @@ Comparing two states needs more memory, as it keeps a hash of every attribute.:
 The graph file holds resource addresses, dependencies and changed attribute names, but
 no attribute values. Addresses can still be sensitive. The command also accepts plan
 JSON, which it reads whole.
+
+### Provider upgrades
+
+Compare the state from before an upgrade with a state written by the new provider.
+`+name` and `-name` are attributes only one side has, `(schema version)` means the
+provider changed how the resource is stored, and `(moved to …)` marks a resource that
+seems to continue under another type (same module, name and IDs). State files do not
+record provider versions. To see what an upgrade *would* do before applying it, open the
+JSON of a `terraform plan` run with the new provider instead.
 
 Diffs list the names of changed attributes, never their values. The example states are
 fictitious; regenerate them with `uv run python scripts/make_examples.py`.
