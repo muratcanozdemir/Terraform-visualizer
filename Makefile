@@ -1,4 +1,4 @@
-.PHONY: install vendor run test e2e lint build clean
+.PHONY: install vendor run test e2e lint docs screenshots build clean
 
 install:
 	uv sync
@@ -18,6 +18,12 @@ test:
 lint:
 	uv run ruff check
 	uv run ruff format --check
+
+docs:
+	uv run --only-group docs sphinx-build -W -d build/doctrees docs build/docs
+
+screenshots: vendor
+	uv run --group e2e python scripts/screenshots.py
 
 build: vendor
 	uv build

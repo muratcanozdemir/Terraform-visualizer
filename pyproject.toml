@@ -8,6 +8,7 @@ dependencies = ["ijson>=3.3"]
 
 [project.urls]
 Homepage = "https://muratcanozdemir.github.io/Terraform-visualizer/"
+Documentation = "https://muratcanozdemir.github.io/Terraform-visualizer/docs/"
 Repository = "https://github.com/muratcanozdemir/Terraform-visualizer"
 Issues = "https://github.com/muratcanozdemir/Terraform-visualizer/issues"
 Changelog = "https://github.com/muratcanozdemir/Terraform-visualizer/blob/main/CHANGELOG.md"
@@ -38,6 +39,11 @@ line-length = 100
 dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.6",
+]
+docs = [
+    "furo",
+    "myst-parser",
+    "sphinx",
 ]
 e2e = [
     "playwright>=1.65.3",
