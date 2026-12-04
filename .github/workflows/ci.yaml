@@ -18,6 +18,7 @@ jobs:
       - run: uv run ruff check
       - run: uv run ruff format --check
       - run: uv run pytest
+      - run: make docs
 
   browser:
     runs-on: ubuntu-latest
@@ -42,6 +43,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: python3 scripts/vendor.py
+      - uses: astral-sh/setup-uv@v10.4.2
+      # Built into the site here, so the pages are not part of the Python package
+      - run: uv run --only-group docs sphinx-build -W -d build/doctrees docs src/tfviz/site/docs
       - uses: actions/upload-pages-artifact@v5
         with:
           path: src/tfviz/site

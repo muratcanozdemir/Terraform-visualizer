@@ -85,3 +85,6 @@ rect.cell { fill: #5c4ee5; }
 #report td:nth-child(2) { white-space: nowrap; }
 h1 a { color: inherit; text-decoration: none; }
 h1 a:hover { text-decoration: underline; }
+a.docs { margin-left: auto; color: inherit; }
+#new:not([hidden]) ~ a.docs, #search:not([hidden]) ~ a.docs { margin-left: 0; }
+.card .button { text-align: center; }
