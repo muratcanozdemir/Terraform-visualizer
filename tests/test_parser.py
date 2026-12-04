@@ -2,7 +2,8 @@ import json
 from pathlib import Path
 
 import pytest
-from parser_core import StateError, lineage, parse_state
+from parser_core import StateError, parse_state
+from views import Index
 
 SAMPLE = (Path(__file__).parent / "sample.tfstate").read_text()
 
@@ -54,6 +55,10 @@ def test_module_instances_collapse_into_one_node():
     ]
 
 
+def lineage(graph, address):
+    return Index(graph).lineage(address)
+
+
 def test_lineage_is_transitive_both_ways(graph):
     assert lineage(graph, "module.net.aws_subnet.a") == {
         "ancestors": ["module.net.aws_vpc.main"],
@@ -66,7 +71,11 @@ def test_lineage_is_transitive_both_ways(graph):
 
 
 def test_lineage_terminates_on_a_cycle():
-    cyclic = {"edges": [{"source": "a", "target": "b"}, {"source": "b", "target": "a"}]}
+    nodes = [{"id": key, "module": ""} for key in "ab"]
+    cyclic = {
+        "nodes": nodes,
+        "edges": [{"source": "a", "target": "b"}, {"source": "b", "target": "a"}],
+    }
     assert lineage(cyclic, "a") == {"ancestors": ["b"], "descendants": ["b"]}
 
 

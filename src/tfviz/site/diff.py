@@ -5,7 +5,7 @@ Only attribute names are reported, never values: they often hold secrets.
 
 import json
 
-from parser_core import StateError, address_of, load_json, parse_state, strip_indexes
+from parser_core import StateError, address_of, graph_of, load_json, strip_indexes
 
 _ACTIONS = {
     ("no-op",): "unchanged",
@@ -20,12 +20,15 @@ _ACTIONS = {
 
 
 def diff_states(before_text: str, after_text: str) -> dict:
-    before, after = parse_state(before_text), parse_state(after_text)
-    old_attributes, new_attributes = _instances(before_text), _instances(after_text)
+    # Decode each file once: large states are expensive to hold twice
+    old_state, new_state = load_json(before_text), load_json(after_text)
+    before, after = graph_of(old_state), graph_of(new_state)
+    old_attributes, new_attributes = _instances(old_state), _instances(new_state)
     old_nodes = {node["id"]: node for node in before["nodes"]}
     new_nodes = {node["id"]: node for node in after["nodes"]}
     old_edges = {(e["source"], e["target"]) for e in before["edges"]}
     new_edges = {(e["source"], e["target"]) for e in after["edges"]}
+    old_sources, new_sources = _sources(old_edges), _sources(new_edges)
 
     nodes = []
     for address in sorted(old_nodes.keys() | new_nodes.keys()):
@@ -41,9 +44,7 @@ def diff_states(before_text: str, after_text: str) -> dict:
                 names.add("(instances)")
             for key in old.keys() & new.keys():
                 names |= _changed_names(old[key], new[key])
-            if {e for e in old_edges if e[1] == address} != {
-                e for e in new_edges if e[1] == address
-            }:
+            if old_sources.get(address) != new_sources.get(address):
                 names.add("(dependencies)")
             changes = sorted(names)
             status = "changed" if changes else "unchanged"
@@ -161,10 +162,17 @@ def _changed_names(before: dict, after: dict) -> set[str]:
     }
 
 
-def _instances(text: str) -> dict[str, dict[str, dict]]:
+def _sources(edges: set[tuple[str, str]]) -> dict[str, set[str]]:
+    result: dict[str, set[str]] = {}
+    for source, target in edges:
+        result.setdefault(target, set()).add(source)
+    return result
+
+
+def _instances(state: dict) -> dict[str, dict[str, dict]]:
     """Map resource address -> instance key -> attributes."""
     result: dict[str, dict[str, dict]] = {}
-    for resource in json.loads(text)["resources"]:
+    for resource in state["resources"]:
         module = resource.get("module", "")
         address = address_of(
             strip_indexes(module), resource["mode"], resource["type"], resource["name"]
