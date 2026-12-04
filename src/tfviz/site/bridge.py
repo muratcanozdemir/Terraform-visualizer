@@ -7,6 +7,7 @@ from compact import decode, is_compact
 from diff import diff_states, parse_plan
 from parser_core import StateError, graph_of, load_json
 from report import changes, markdown
+from risk import risks
 from views import Index, layers, mark_implied
 
 _index = Index({"nodes": [], "edges": []})
@@ -77,6 +78,7 @@ def trace(resource_id: str) -> str:
             "descendants": len(found["descendants"]),
             "related": sorted(related),
             "blast": _index.blast_radius(resource_id),
+            "risks": risks(_index.nodes[resource_id]),
         }
     )
 

@@ -2,32 +2,18 @@
 
 import re
 
+from risk import LABELS, risks
 from views import STATUSES
 
-# Resource types whose destruction usually loses data
-_STATEFUL = re.compile(
-    r"(_db_|_rds_|dynamodb_table|s3_bucket$|ebs_volume|efs_file_system|elasticache|redshift"
-    r"|opensearch|elasticsearch|docdb|neptune|kms_key|secretsmanager_secret$|_database"
-    r"|_disk$|_storage_(account|bucket)|persistent_volume)"
-)
-# Resource types that control who can reach or do what
-_ACCESS = re.compile(
-    r"(security_group|network_acl|firewall|_iam_|^iam_|role_(assignment|binding|policy)"
-    r"|_policy$|policy_attachment|public_access_block|waf|kms_)"
-)
 COLUMNS = ("risk", "status", "id", "type")
-_SEVERITY = {"data loss": 0, "access": 1, "": 2}
 
 
 def risk(node: dict) -> str:
-    """A hint for reviewers, judged from the resource type alone."""
-    status = node.get("status")
-    if status not in STATUSES:
-        return ""
-    kind = node["type"]
-    if status in ("removed", "replaced") and _STATEFUL.search(kind):
-        return "data loss"
-    return "access" if _ACCESS.search(kind) else ""
+    return ", ".join(risks(node))
+
+
+def _severity(labels: str) -> int:
+    return LABELS.index(labels.split(", ")[0]) if labels else len(LABELS)
 
 
 def changes(nodes, text: str = "", status: str = "", sort: str = "risk", reverse=False):
@@ -52,7 +38,7 @@ def changes(nodes, text: str = "", status: str = "", sort: str = "risk", reverse
     column = sort if sort in COLUMNS else "risk"
     rows.sort(key=lambda r: r["id"])
     rows.sort(
-        key=lambda r: _SEVERITY[r["risk"]] if column == "risk" else r[column], reverse=reverse
+        key=lambda r: _severity(r["risk"]) if column == "risk" else r[column], reverse=reverse
     )
     return rows
 

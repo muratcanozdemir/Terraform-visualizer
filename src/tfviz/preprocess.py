@@ -11,6 +11,7 @@ import ijson
 from compact import encode
 from diff import diff_graphs, instances_of, parse_plan
 from parser_core import StateError, graph_of
+from risk import WATCHED
 
 
 def preprocess(state: str, newer: str | None, output: str) -> str:
@@ -80,7 +81,9 @@ def read_graph(source: str, fingerprints: dict | None = None) -> dict:
             if fingerprints is not None:
                 for address, key, attributes in instances_of(resource):
                     fingerprints.setdefault(address, {})[key] = {
-                        sys.intern(name): _fingerprint(value) for name, value in attributes.items()
+                        # Values needed to judge risk are kept; the rest are only compared
+                        sys.intern(name): value if name in WATCHED else _fingerprint(value)
+                        for name, value in attributes.items()
                     }
             yield resource
 

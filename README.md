@@ -30,9 +30,12 @@ memory.
 
 For a diff or plan, the **Changes** tab lists every change, can be filtered and
 sorted, and downloads as Markdown. Click a resource to see its blast radius: everything
-that depends on it, by module. The **risk** column is a hint from the resource type
-alone: `data loss` when stateful resources are removed or replaced, `access` for changes
-to security groups, IAM, policies and the like. The graph exports as SVG or PNG.
+that depends on it, by module. **Risk** flags are hints, not a review. From values: `data loss`, `exposed to internet`,
+`public access unblocked`, `wildcard permissions`, `encryption off`, `protection off`,
+`retention reduced`. From what happened and the resource type: `replacement`,
+`moved: check import`, `access`, `argument removed`, `schema change`. Only the labels are
+shown, never the values. Rules cover common AWS attribute names; other providers get
+mostly the type-based flags. No flag does not mean safe. The graph exports as SVG or PNG.
 
 ### Drift check in CI
 

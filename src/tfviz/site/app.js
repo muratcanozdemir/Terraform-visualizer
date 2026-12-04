@@ -2,7 +2,7 @@ let width = 1200; // of the drawing panel, in pixels
 let height = 800;
 const STATUSES = ["added", "changed", "replaced", "removed", "drifted"];
 const SYMBOLS = { added: "+", changed: "~", replaced: "±", removed: "−", drifted: "≠" };
-const PYTHON_FILES = ["parser_core.py", "compact.py", "configuration.py", "diff.py", "views.py", "report.py", "bridge.py"];
+const PYTHON_FILES = ["parser_core.py", "risk.py", "compact.py", "configuration.py", "diff.py", "views.py", "report.py", "bridge.py"];
 const CONTROLS = ["state-file", "other-file", "example-state", "example-diff", "example-upgrade"];
 
 const $ = (id) => document.getElementById(id);
@@ -241,11 +241,11 @@ async function select(node) {
     return;
   }
   const ticket = latest;
-  const { ancestors, descendants, related, blast } = JSON.parse(await call("trace", node.id));
+  const { ancestors, descendants, related, blast, risks } = JSON.parse(await call("trace", node.id));
   if (ticket !== latest) return;
   const keys = new Set(related);
   highlight(node.id, (n) => keys.has(n.id));
-  showDetails(node, { ancestors, descendants, blast });
+  showDetails(node, { ancestors, descendants, blast, risks });
 }
 
 function element(tag, text, className) {
@@ -280,6 +280,7 @@ function showDetails(node, found) {
     ul.append(...items.map((item) => element("li", item)));
     add(element("h4", title), ul);
   };
+  if (found.risks.length) list("Risk", found.risks);
   if (node.changes?.length) list("Changed attributes", node.changes);
   const { blast } = found;
   if (blast.total) {

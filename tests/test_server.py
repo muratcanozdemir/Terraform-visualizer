@@ -14,6 +14,7 @@ def test_serves_every_site_file():
                 "style.css",
                 "parser_core.py",
                 "diff.py",
+                "risk.py",
                 "configuration.py",
                 "report.py",
                 "views.py",

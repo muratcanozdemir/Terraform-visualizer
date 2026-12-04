@@ -7,6 +7,7 @@ import json
 
 from configuration import configured_edges
 from parser_core import StateError, address_of, graph_of, load_json, strip_indexes
+from risk import removal_flags, value_flags
 
 _ACTIONS = {
     ("no-op",): "unchanged",
@@ -44,8 +45,11 @@ def diff_graphs(before: dict, after: dict, old_attributes: dict, new_attributes:
     nodes = []
     for address in sorted(old_nodes.keys() | new_nodes.keys()):
         changes: list[str] = []
+        flags: set[str] = set()
         if address not in old_nodes:
             status = "added"
+            for attributes in new_attributes.get(address, {}).values():
+                flags |= value_flags(new_nodes[address]["type"], {}, attributes)
         elif address not in new_nodes:
             status = "removed"
         else:
@@ -53,7 +57,13 @@ def diff_graphs(before: dict, after: dict, old_attributes: dict, new_attributes:
             names = set()
             if old.keys() != new.keys():
                 names.add("(instances)")
+            kind, replaced = new_nodes[address]["type"], False
+            if new_nodes[address]["mode"] != "data" and old.keys() - new.keys():
+                flags |= removal_flags(kind)
             for key in old.keys() & new.keys():
+                flags |= value_flags(kind, old[key], new[key])
+                # A new ID for the same instance means it was destroyed and created again
+                replaced |= _id_changed(kind, old[key], new[key])
                 # "+" and "-" mark attributes that one provider schema has and the other lacks
                 for name in _changed_names(old[key], new[key]):
                     mark = "+" if name not in old[key] else "-" if name not in new[key] else ""
@@ -61,9 +71,11 @@ def diff_graphs(before: dict, after: dict, old_attributes: dict, new_attributes:
             if old_sources.get(address) != new_sources.get(address):
                 names.add("(dependencies)")
             changes = sorted(names)
-            status = "changed" if changes else "unchanged"
+            status = "replaced" if replaced else "changed" if changes else "unchanged"
         node = new_nodes.get(address) or old_nodes[address]
-        nodes.append({**node, "status": status, "changes": changes, "drift": False})
+        nodes.append(
+            {**node, "status": status, "changes": changes, "drift": False, "flags": sorted(flags)}
+        )
 
     _mark_moves(nodes, old_attributes, new_attributes)
     edges = [
@@ -79,6 +91,15 @@ def diff_graphs(before: dict, after: dict, old_attributes: dict, new_attributes:
         for source, target in sorted(old_edges | new_edges)
     ]
     return {"nodes": nodes, "edges": edges}
+
+
+def _id_changed(kind: str, old: dict, new: dict) -> bool:
+    # Providers may rewrite IDs of some types without recreating anything
+    return (
+        kind != "null_resource"
+        and None not in (old.get("id"), new.get("id"))
+        and (old["id"] != new["id"] and old.get("(schema version)") == new.get("(schema version)"))
+    )
 
 
 def _mark_moves(nodes: list[dict], old_attributes: dict, new_attributes: dict) -> None:
@@ -127,6 +148,8 @@ def parse_plan(text: str) -> dict:
             node = _plan_node(nodes, entry)
             node["drift"] = True
             _add_changes(node, entry["change"])
+        for entry in [*plan.get("resource_changes", []), *plan.get("resource_drift", [])]:
+            _add_flags(_plan_node(nodes, entry), entry["change"])
         for address, node in nodes.items():
             found = set(statuses.get(address, ["unchanged"]))
             node["status"] = found.pop() if len(found) == 1 else "changed"
@@ -163,6 +186,7 @@ def _plan_node(nodes: dict, entry: dict) -> dict:
             "instances": 0,
             "changes": [],
             "drift": False,
+            "flags": [],
         },
     )
 
@@ -189,6 +213,20 @@ def _add_changes(node: dict, change: dict) -> None:
     unknown = {key for key, flag in (change.get("after_unknown") or {}).items() if flag is True}
     names = _changed_names(before, after) | (unknown - before.keys())
     node["changes"] = sorted(set(node["changes"]) | names)
+
+
+def _add_flags(node: dict, change: dict) -> None:
+    before, after = change.get("before"), change.get("after")
+    if after is None or change["actions"] in (["no-op"], ["read"]) and before == after:
+        return
+    found = set(node["flags"]) | value_flags(node["type"], before or {}, after)
+    # Present before and gone afterwards, not merely unknown until apply
+    unknown = change.get("after_unknown") or {}
+    if any(
+        before[key] is not None and key not in after and key not in unknown for key in before or {}
+    ):
+        found.add("argument removed")
+    node["flags"] = sorted(found)
 
 
 def _changed_names(before: dict, after: dict) -> set[str]:

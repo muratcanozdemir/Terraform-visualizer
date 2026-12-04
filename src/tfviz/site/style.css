@@ -82,4 +82,6 @@ rect.cell { fill: #5c4ee5; }
 #report #report-text { width: 20rem; }
 #report button[data-sort], #report td button { border: 0; background: none; color: #4636c9; padding: 0; text-align: left; }
 @media (max-width: 800px) { .stage { flex-direction: column; height: auto; } .canvas { height: 60vh; flex: none; } #inspector { width: auto; } }
-#report td:nth-child(2), #report td:nth-child(3) { white-space: nowrap; }
+#report td:nth-child(2) { white-space: nowrap; }
+h1 a { color: inherit; text-decoration: none; }
+h1 a:hover { text-decoration: underline; }
