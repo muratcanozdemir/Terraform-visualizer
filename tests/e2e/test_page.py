@@ -19,12 +19,12 @@ def test_diff_views_and_changed_attributes(page):
     page.click("#example-diff")
     expect(page.locator("#status")).to_contain_text("3 added, 6 changed, 3 removed")
     for view in ("graph", "matrix", "layers"):
-        page.select_option("#view", view)
+        page.click(f"label:has(input[value={view}])")
         expect(page.locator("g.node").first).to_be_visible()
     module(page, "security").locator("rect").first.click()
     title = page.locator("title", has_text="aws_security_group.database")
     page.locator("g.node.resource", has=title).locator("circle").click()
-    expect(page.locator("#details")).to_contain_text("Changed attributes: ingress")
+    expect(page.locator("#details")).to_contain_text("Changed attributesingress")
 
 
 def test_search_jumps_to_a_resource(page):
@@ -58,6 +58,7 @@ def saved(page, button):
 
 def test_change_report(page):
     page.click("#example-diff")
+    page.click("#tab-changes")
     rows = page.locator("#report-rows tr")
     expect(rows).to_have_count(12)
     page.select_option("#report-status", "removed")
@@ -73,15 +74,25 @@ def test_change_report(page):
 def test_state_has_no_report(page):
     page.click("#example-state")
     expect(page.locator("#status")).to_contain_text("68 resources")
-    expect(page.locator("#report")).to_be_hidden()
+    expect(page.locator("#tab-changes")).to_be_hidden()
 
 
 def test_image_export(page):
     page.click("#example-diff")
     expect(page.locator("#export-png")).to_be_enabled()
     for view in ("layers", "matrix"):
-        page.select_option("#view", view)
+        page.click(f"label:has(input[value={view}])")
         svg = saved(page, "#export-svg")
         assert svg.startswith(b"<svg") and b"class=" not in svg and b"fill=" in svg
         png = saved(page, "#export-png")
         assert png.startswith(b"\x89PNG") and len(png) > 5_000
+
+
+def test_open_another_keeps_the_older_state_for_comparing(page):
+    older = "src/tfviz/site/examples/platform.tfstate"
+    page.set_input_files("#state-file", older)
+    expect(page.locator("#start")).to_be_hidden()
+    page.click("#new")
+    expect(page.locator("#workspace")).to_be_hidden()
+    page.set_input_files("#other-file", "src/tfviz/site/examples/platform-drifted.tfstate")
+    expect(page.locator("#status")).to_contain_text("3 added, 6 changed, 3 removed")

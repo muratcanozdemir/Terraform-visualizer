@@ -4,75 +4,102 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <!-- connect-src blocks sending the state file to any other origin -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob:; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; worker-src blob:; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob: data:; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; worker-src blob:; style-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Terraform State Visualizer</title>
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header>
+  <header class="bar">
     <h1>Terraform State Visualizer</h1>
-    <p>Your files are processed in this browser tab and are not uploaded.</p>
-    <div class="row">
-      <label>State, plan or graph file <input type="file" id="state-file" accept=".tfstate,.json" disabled></label>
-      <label>Compare with newer state <input type="file" id="other-file" accept=".tfstate,.json" disabled></label>
-    </div>
-    <div class="row">
-      <button type="button" id="example-state" disabled>Example: platform state</button>
-      <button type="button" id="example-diff" disabled>Example: drift diff</button>
-    </div>
-    <div class="row">
-      <label>View
-        <select id="view">
-          <option value="layers">Layered flow</option>
-          <option value="graph">Graph</option>
-          <option value="matrix">Dependency matrix</option>
-        </select>
-      </label>
-      <label><input type="checkbox" id="hide-implied" checked> Hide implied dependencies</label>
-      <label id="only-changes-label" hidden><input type="checkbox" id="only-changes"> Only changes and neighbours</label>
-      <button type="button" id="export-svg" disabled>Export SVG</button>
-      <button type="button" id="export-png" disabled>Export PNG</button>
-    </div>
-    <div class="row">
-      <label>Find resource <input type="search" id="search" list="matches" autocomplete="off" size="50" disabled></label>
-      <datalist id="matches"></datalist>
-      <button type="button" id="cancel" hidden>Cancel</button>
-    </div>
-    <p id="status" role="status">Loading Python runtime…</p>
-    <nav id="breadcrumbs" aria-label="Module path"></nav>
-    <p id="legend"></p>
-    <p id="details"></p>
+    <input type="search" id="search" list="matches" autocomplete="off" placeholder="Find a resource" aria-label="Find a resource" disabled hidden>
+    <datalist id="matches"></datalist>
+    <button type="button" id="new" hidden>Open another</button>
   </header>
-  <svg id="graph" viewBox="0 0 1200 800" aria-label="Resource dependency visualization"></svg>
-  <section id="report" aria-label="Changes" hidden>
-    <h2>Changes</h2>
-    <div class="row">
-      <label>Filter <input type="search" id="report-text" placeholder="address, attribute or risk"></label>
-      <label>Status
-        <select id="report-status">
-          <option value="">All</option>
-          <option>added</option>
-          <option>changed</option>
-          <option>replaced</option>
-          <option>removed</option>
-          <option>drifted</option>
-        </select>
-      </label>
-      <button type="button" id="report-download">Download Markdown</button>
-      <span id="report-count"></span>
-    </div>
-    <table>
-      <thead>
-        <tr>
-          <th><button type="button" data-sort="id">Resource</button></th>
-          <th><button type="button" data-sort="status">Status</button></th>
-          <th><button type="button" data-sort="risk">Risk</button></th>
-          <th>Changed attributes</th>
-        </tr>
-      </thead>
-      <tbody id="report-rows"></tbody>
-    </table>
-  </section>
+
+  <div class="statusbar">
+    <p id="status" role="status">Loading Python runtime…</p>
+    <button type="button" id="cancel" hidden>Cancel</button>
+  </div>
+
+  <main>
+    <section id="start" aria-label="Open files">
+      <div class="card">
+        <h2>View</h2>
+        <label class="button primary">Open state or plan<input type="file" id="state-file" class="sr" accept=".tfstate,.json" disabled></label>
+        <button type="button" id="example-state" disabled>Try an example</button>
+      </div>
+      <div class="card">
+        <h2>Compare</h2>
+        <label class="button" id="other-label">Add newer state<input type="file" id="other-file" class="sr" accept=".tfstate,.json" disabled></label>
+        <button type="button" id="example-diff" disabled>Try a drift example</button>
+        <p class="hint">Open the older state first.</p>
+      </div>
+      <p class="hint wide">Files stay in this browser tab. Nothing is uploaded.</p>
+    </section>
+
+    <section id="workspace" hidden>
+      <nav class="tabs" role="tablist">
+        <button type="button" role="tab" id="tab-map" aria-selected="true">Map</button>
+        <button type="button" role="tab" id="tab-changes" aria-selected="false" hidden>Changes <span id="change-badge" class="badge-count"></span></button>
+      </nav>
+
+      <div id="map" role="tabpanel">
+        <div class="toolbar">
+          <fieldset class="segmented" aria-label="View">
+            <label><input type="radio" name="view" value="layers" checked><span>Flow</span></label>
+            <label><input type="radio" name="view" value="graph"><span>Graph</span></label>
+            <label><input type="radio" name="view" value="matrix"><span>Matrix</span></label>
+          </fieldset>
+          <label class="toggle" title="Also draw dependencies already implied by a longer path"><input type="checkbox" id="all-edges"><span>All edges</span></label>
+          <label class="toggle" id="only-changes-label" hidden><input type="checkbox" id="only-changes"><span>Changes only</span></label>
+          <span class="spacer"></span>
+          <button type="button" id="export-svg" disabled>Export SVG</button>
+          <button type="button" id="export-png" disabled>Export PNG</button>
+        </div>
+        <nav id="breadcrumbs" aria-label="Module path"></nav>
+        <div class="stage">
+          <div class="canvas">
+            <svg id="graph" viewBox="0 0 1200 800" aria-label="Resource dependency visualization"></svg>
+            <div id="legend"></div>
+            <p id="notice" hidden></p>
+          </div>
+          <aside id="inspector" hidden aria-label="Selected resource">
+            <button type="button" id="close-inspector" aria-label="Close">×</button>
+            <div id="details"></div>
+          </aside>
+        </div>
+      </div>
+
+      <div id="report" role="tabpanel" hidden>
+        <div class="toolbar">
+          <input type="search" id="report-text" placeholder="Filter by address, attribute or risk" aria-label="Filter changes">
+          <select id="report-status" aria-label="Status">
+            <option value="">All statuses</option>
+            <option>added</option>
+            <option>changed</option>
+            <option>replaced</option>
+            <option>removed</option>
+            <option>drifted</option>
+          </select>
+          <span id="report-count" class="hint"></span>
+          <span class="spacer"></span>
+          <button type="button" id="report-download">Download Markdown</button>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th><button type="button" data-sort="id">Resource</button></th>
+              <th><button type="button" data-sort="status">Status</button></th>
+              <th><button type="button" data-sort="risk">Risk</button></th>
+              <th>Changed attributes</th>
+            </tr>
+          </thead>
+          <tbody id="report-rows"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
   <script src="vendor/d3.min.js"></script>
   <script src="app.js"></script>
 </body>
