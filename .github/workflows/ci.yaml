@@ -45,8 +45,14 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: src/tfviz/site
+      # Deployments often fail once and then succeed. Retrying within the job reuses the
+      # artifact, so it is not uploaded twice. Pinned to a commit: it handles the deploy token.
       - id: deploy
-        uses: actions/deploy-pages@v5
+        uses: Wandalen/wretry.action@71a909ebf09f3ffdc6f42a17bd54ecb43481da49 # v3.8.0_js_action
+        with:
+          action: actions/deploy-pages@v5
+          attempt_limit: 3
+          attempt_delay: 30000
 
   # Releases made with GITHUB_TOKEN do not trigger workflows, so publishing is chained here
   release-please:
