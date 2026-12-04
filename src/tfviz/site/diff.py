@@ -22,8 +22,18 @@ _ACTIONS = {
 def diff_states(before_text: str, after_text: str) -> dict:
     # Decode each file once: large states are expensive to hold twice
     old_state, new_state = load_json(before_text), load_json(after_text)
-    before, after = graph_of(old_state), graph_of(new_state)
-    old_attributes, new_attributes = _instances(old_state), _instances(new_state)
+    return diff_graphs(
+        graph_of(old_state),
+        graph_of(new_state),
+        _instances(old_state),
+        _instances(new_state),
+    )
+
+
+def diff_graphs(before: dict, after: dict, old_attributes: dict, new_attributes: dict) -> dict:
+    """Compare two graphs. The attributes map address -> instance key -> name -> value,
+    where a value may be anything that is equal only when the real values are.
+    """
     old_nodes = {node["id"]: node for node in before["nodes"]}
     new_nodes = {node["id"]: node for node in after["nodes"]}
     old_edges = {(e["source"], e["target"]) for e in before["edges"]}
@@ -173,11 +183,17 @@ def _instances(state: dict) -> dict[str, dict[str, dict]]:
     """Map resource address -> instance key -> attributes."""
     result: dict[str, dict[str, dict]] = {}
     for resource in state["resources"]:
-        module = resource.get("module", "")
-        address = address_of(
-            strip_indexes(module), resource["mode"], resource["type"], resource["name"]
-        )
-        for instance in resource.get("instances", []):
-            key = json.dumps([module, instance.get("index_key"), instance.get("deposed")])
-            result.setdefault(address, {})[key] = instance.get("attributes") or {}
+        for address, key, attributes in instances_of(resource):
+            result.setdefault(address, {})[key] = attributes
     return result
+
+
+def instances_of(resource: dict):
+    """Yield (address, instance key, attributes) for one resource block of a state."""
+    module = resource.get("module", "")
+    address = address_of(
+        strip_indexes(module), resource["mode"], resource["type"], resource["name"]
+    )
+    for instance in resource.get("instances", []):
+        key = json.dumps([module, instance.get("index_key"), instance.get("deposed")])
+        yield address, key, instance.get("attributes") or {}

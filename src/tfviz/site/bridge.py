@@ -3,6 +3,7 @@
 import json
 import os
 
+from compact import decode, is_compact
 from diff import diff_states, parse_plan
 from parser_core import StateError, graph_of, load_json
 from views import Index, layers, mark_implied
@@ -19,7 +20,9 @@ def load(text: str, other: str | None = None) -> str:
         graph, kind = diff_states(text, other), "diff"
     else:
         data = load_json(text)
-        if isinstance(data, dict) and "format_version" in data:
+        if is_compact(data):
+            graph, kind = decode(data)
+        elif isinstance(data, dict) and "format_version" in data:
             graph, kind = parse_plan(text), "plan"
         else:
             graph, kind = graph_of(data), "state"

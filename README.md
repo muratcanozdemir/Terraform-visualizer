@@ -24,6 +24,20 @@ Large states: a level with more than 300 nodes is grouped by resource type, and
 background worker and can be cancelled. Very large files can still exceed the browser's
 memory.
 
+### States too large for the browser
+
+Preprocess them locally, with ordinary Python rather than WebAssembly. The command reads
+the state one resource at a time and writes a small graph file to open in the page.
+Comparing two states needs more memory, as it keeps a hash of every attribute.:
+
+    uvx terraform-state-visualizer preprocess prod.tfstate -o prod.graph.json
+    uvx terraform-state-visualizer preprocess old.tfstate new.tfstate -o drift.graph.json
+    terraform state pull | uvx terraform-state-visualizer preprocess - -o prod.graph.json
+
+The graph file holds resource addresses, dependencies and changed attribute names, but
+no attribute values. Addresses can still be sensitive. Plan files are not supported by
+this command.
+
 Diffs list the names of changed attributes, never their values. The example states are
 fictitious; regenerate them with `uv run python scripts/make_examples.py`.
 

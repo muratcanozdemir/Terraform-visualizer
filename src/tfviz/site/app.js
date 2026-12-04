@@ -2,7 +2,7 @@ const WIDTH = 1200;
 const HEIGHT = 800;
 const STATUSES = ["added", "changed", "replaced", "removed", "drifted"];
 const SYMBOLS = { added: "+", changed: "~", replaced: "±", removed: "−", drifted: "≠" };
-const PYTHON_FILES = ["parser_core.py", "diff.py", "views.py", "bridge.py"];
+const PYTHON_FILES = ["parser_core.py", "compact.py", "diff.py", "views.py", "bridge.py"];
 const CONTROLS = ["state-file", "other-file", "example-state", "example-diff"];
 
 const $ = (id) => document.getElementById(id);
@@ -61,7 +61,7 @@ async function start() {
 // A Python traceback ends with the line that explains the failure
 function explain(error) {
   const last = error.message.trim().split("\n").pop();
-  if (/MemoryError|RangeError|out of memory|allocation failed/i.test(last)) return "This file is too large to process in the browser.";
+  if (/MemoryError|RangeError|out of memory|allocation failed/i.test(last)) return "This file is too large for the browser. Try the preprocess command (see the README).";
   return last.replace(/^[\w.]*StateError: /, "");
 }
 

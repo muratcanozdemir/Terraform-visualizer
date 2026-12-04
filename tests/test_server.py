@@ -16,6 +16,7 @@ def test_serves_every_site_file():
                 "diff.py",
                 "views.py",
                 "bridge.py",
+                "compact.py",
                 "worker.js",
                 "examples/platform.tfstate",
                 "examples/platform-drifted.tfstate",
