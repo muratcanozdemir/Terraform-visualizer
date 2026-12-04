@@ -1,5 +1,5 @@
-const WIDTH = 1200;
-const HEIGHT = 800;
+let width = 1200; // of the drawing panel, in pixels
+let height = 800;
 const STATUSES = ["added", "changed", "replaced", "removed", "drifted"];
 const SYMBOLS = { added: "+", changed: "~", replaced: "±", removed: "−", drifted: "≠" };
 const PYTHON_FILES = ["parser_core.py", "compact.py", "configuration.py", "diff.py", "views.py", "report.py", "bridge.py"];
@@ -74,16 +74,32 @@ function reset() {
   svg.selectAll("*").remove();
 }
 
+function showTab(name) {
+  for (const [tab, panel] of [["tab-map", "map"], ["tab-changes", "report"]]) {
+    $(tab).setAttribute("aria-selected", String(panel === name));
+    $(panel).hidden = panel !== name;
+  }
+}
+
+function showStart(show) {
+  $("start").hidden = !show;
+  $("workspace").hidden = show;
+  $("new").hidden = show;
+  $("search").hidden = show;
+}
+
+const chosenView = () => document.querySelector('input[name="view"]:checked').value;
+
 function unload() {
   loaded = false;
   latest += 1;
   reset();
   $("breadcrumbs").replaceChildren();
   $("legend").replaceChildren();
-  $("details").textContent = "";
+  showDetails();
+  showStart(true);
   $("search").value = "";
   $("search").disabled = true;
-  $("report").hidden = true;
   for (const id of ["export-svg", "export-png"]) $(id).disabled = true;
 }
 
@@ -104,7 +120,12 @@ async function open(...files) {
     $("only-changes").checked = false;
     $("search").disabled = false;
     drawLegend(info.kind);
-    $("report").hidden = info.kind === "state";
+    showStart(false);
+    showTab("map");
+    $("tab-changes").hidden = info.kind === "state";
+    $("change-badge").textContent = counts.length
+      ? String(STATUSES.reduce((sum, s) => sum + (info.summary[s] ?? 0), 0))
+      : "0";
     $("report-text").value = $("report-status").value = "";
     sortBy = "risk";
     sortReverse = false;
@@ -119,14 +140,12 @@ async function open(...files) {
 }
 
 function drawLegend(kind) {
-  const legend = $("legend");
-  legend.replaceChildren("Boxes are modules (click to drill down); circles are resources.");
-  if (kind === "state") return;
-  for (const status of STATUSES) {
-    const box = d3.create("svg").attr("class", `swatch-box`).attr("width", 12).attr("height", 12);
-    box.append("rect").attr("class", `swatch ${status}`).attr("width", 12).attr("height", 12);
-    legend.append(box.node(), `${SYMBOLS[status]} ${status}`);
-  }
+  $("legend").replaceChildren(...(kind === "state" ? [] : STATUSES).map((status) => {
+    const item = document.createElement("span");
+    item.className = status;
+    item.textContent = `${SYMBOLS[status]} ${status}`;
+    return item;
+  }));
 }
 
 async function render() {
@@ -141,11 +160,15 @@ async function render() {
   }
   if (ticket !== latest) return;
   reset();
+  // Draw at the panel's real size so text is not scaled down. It has none while hidden.
+  width = $("graph").clientWidth || width;
+  height = $("graph").clientHeight || height;
+  svg.attr("viewBox", `0 0 ${width} ${height}`);
   current = JSON.parse(reply);
   path = current.path;
   drawBreadcrumbs();
   const byId = new Map(current.nodes.map((n) => [n.id, n]));
-  ({ graph: drawGraph, layers: drawLayers, matrix: drawMatrix })[$("view").value](byId);
+  ({ graph: drawGraph, layers: drawLayers, matrix: drawMatrix })[chosenView()](byId);
   for (const id of ["export-svg", "export-png"]) $(id).disabled = !current.nodes.length;
   clearSelection();
 }
@@ -194,12 +217,13 @@ function badge(node) {
 
 function clearSelection() {
   highlight(null);
-  const hint = current.nodes.length
-    ? "Click a module or type group to open it, or a resource to trace what it depends on and what depends on it."
-    : "Nothing to show here.";
-  $("details").textContent = current.hidden
-    ? `Showing ${current.nodes.length} of ${current.nodes.length + current.hidden}; search to reach the others. ${hint}`
-    : hint;
+  showDetails();
+  let notice = current.nodes.length ? "" : "Nothing to show here.";
+  if (current.hidden) {
+    notice = `Showing ${current.nodes.length} of ${current.nodes.length + current.hidden}; search to reach the others.`;
+  }
+  $("notice").textContent = notice;
+  $("notice").hidden = !notice;
 }
 
 async function select(node) {
@@ -221,16 +245,48 @@ async function select(node) {
   if (ticket !== latest) return;
   const keys = new Set(related);
   highlight(node.id, (n) => keys.has(n.id));
-  const parts = [`${node.id} (${node.instances} instance(s)). Upstream: ${ancestors}, downstream: ${descendants}.`];
-  if (STATUSES.includes(node.status)) parts.push(`Status: ${node.status}.`);
-  if (node.drift) parts.push("Changed outside Terraform.");
-  if (node.changes?.length) parts.push(`Changed attributes: ${node.changes.join(", ")}.`);
-  if (blast.total) {
-    const where = blast.modules.map((m) => `${m.module || "root"} (${m.count})`).join(", ");
-    const more = blast.other_modules ? ` and ${blast.other_modules} more modules` : "";
-    parts.push(`Blast radius: ${blast.total} resource(s), ${blast.direct} directly, in ${where}${more}.`);
+  showDetails(node, { ancestors, descendants, blast });
+}
+
+function element(tag, text, className) {
+  const made = document.createElement(tag);
+  if (text !== undefined) made.textContent = text;
+  if (className) made.className = className;
+  return made;
+}
+
+// Names come from the user's file, so they are only ever set as text
+function showDetails(node, found) {
+  $("inspector").hidden = !node;
+  $("details").replaceChildren();
+  if (!node) return;
+  const add = (...children) => $("details").append(...children);
+  add(element("h3", node.id));
+  const facts = [`${node.instances} instance(s)`];
+  if (STATUSES.includes(node.status)) facts.push(node.status);
+  if (node.drift) facts.push("changed outside Terraform");
+  add(element("p", facts.join(" · ")));
+
+  const stats = element("div", undefined, "stats");
+  for (const [label, value] of [["Upstream", found.ancestors], ["Downstream", found.descendants]]) {
+    const box = element("div", label);
+    box.prepend(element("b", String(value)));
+    stats.append(box);
   }
-  $("details").textContent = parts.join(" ");
+  add(stats);
+
+  const list = (title, items) => {
+    const ul = element("ul");
+    ul.append(...items.map((item) => element("li", item)));
+    add(element("h4", title), ul);
+  };
+  if (node.changes?.length) list("Changed attributes", node.changes);
+  const { blast } = found;
+  if (blast.total) {
+    const modules = blast.modules.map((m) => `${m.module || "root"} (${m.count})`);
+    if (blast.other_modules) modules.push(`and ${blast.other_modules} more modules`);
+    list(`Blast radius: ${blast.total}, ${blast.direct} direct`, modules);
+  }
 }
 
 function zoomable(initial = d3.zoomIdentity) {
@@ -241,9 +297,10 @@ function zoomable(initial = d3.zoomIdentity) {
   return root;
 }
 
-function fit(width, height) {
-  const scale = Math.min(1.4, WIDTH / width, HEIGHT / height);
-  return d3.zoomIdentity.translate((WIDTH - width * scale) / 2, (HEIGHT - height * scale) / 2).scale(scale);
+function fit(contentWidth, contentHeight) {
+  const scale = Math.min(1.4, width / contentWidth, height / contentHeight);
+  const [x, y] = [(width - contentWidth * scale) / 2, (height - contentHeight * scale) / 2];
+  return d3.zoomIdentity.translate(x, y).scale(scale);
 }
 
 function addArrow() {
@@ -267,7 +324,7 @@ function drawNodes(root, nodes) {
 }
 
 function visibleEdges() {
-  return $("hide-implied").checked ? current.edges.filter((e) => !e.implied) : current.edges;
+  return $("all-edges").checked ? current.edges : current.edges.filter((e) => !e.implied);
 }
 
 function drawLinks(root, links) {
@@ -303,8 +360,8 @@ function drawGraph() {
     .force("link", d3.forceLink(links).id((d) => d.id).distance(130))
     .force("charge", d3.forceManyBody().strength(-500))
     .force("collide", d3.forceCollide(45))
-    .force("x", d3.forceX(WIDTH / 2).strength(0.05))
-    .force("y", d3.forceY(HEIGHT / 2).strength(0.09))
+    .force("x", d3.forceX(width / 2).strength(0.05))
+    .force("y", d3.forceY(height / 2).strength(0.09))
     .on("tick", () => {
       link.attr("d", (d) => segment(d.source, d.target));
       node.attr("transform", (d) => `translate(${d.x},${d.y})`);
@@ -382,6 +439,7 @@ function drawMatrix(byId) {
 function readInputs() {
   const [file, other] = [$("state-file").files[0], $("other-file").files[0]];
   if (file) open(...(other ? [file, other] : [file]));
+  else if (other) $("status").textContent = "Open the older state first, then add the newer one.";
 }
 
 $("state-file").addEventListener("change", () => {
@@ -389,9 +447,22 @@ $("state-file").addEventListener("change", () => {
   readInputs();
 });
 $("other-file").addEventListener("change", readInputs);
-$("view").addEventListener("change", render);
+for (const radio of document.querySelectorAll('input[name="view"]')) radio.addEventListener("change", render);
 $("only-changes").addEventListener("change", render);
-$("hide-implied").addEventListener("change", render);
+$("all-edges").addEventListener("change", render);
+$("tab-map").addEventListener("click", () => showTab("map"));
+$("tab-changes").addEventListener("click", () => showTab("report"));
+$("close-inspector").addEventListener("click", clearSelection);
+$("new").addEventListener("click", () => {
+  unload();
+  // The state already chosen stays, so a newer one can be compared with it
+  $("other-file").value = "";
+  $("status").textContent = $("state-file").files.length
+    ? `${$("state-file").files[0].name} is still selected: add a newer state to compare, or open another.`
+    : "";
+});
+// Choosing the same file again should open it again
+$("state-file").addEventListener("click", () => { $("state-file").value = ""; });
 
 let matches = [];
 $("search").addEventListener("input", async () => {
@@ -449,8 +520,8 @@ async function drawReport() {
     button.type = "button";
     button.textContent = row.id;
     button.addEventListener("click", () => {
+      showTab("map");
       jump(row.id);
-      $("graph").scrollIntoView({ block: "nearest" });
     });
     const status = row.status + (row.drift && row.status !== "drifted" ? ", drifted" : "");
     for (const content of [button, status, row.risk, row.changes.join(", ")]) {
@@ -466,8 +537,12 @@ function download(name, blob) {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
   link.download = name;
+  document.body.append(link);
   link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  link.remove();
+  // A browser may ask where to save before it reads the file, so do not take it away early
+  setTimeout(() => URL.revokeObjectURL(link.href), 5 * 60_000);
+  $("status").textContent = `Saved ${name} to your downloads.`;
 }
 
 $("report-text").addEventListener("input", drawReport);
@@ -484,10 +559,18 @@ $("report-download").addEventListener("click", async () => {
   download("terraform-changes.md", new Blob([text], { type: "text/markdown" }));
 });
 
-$("export-svg").addEventListener("click", () => {
+async function exportImage(make) {
+  try {
+    await make();
+  } catch (error) {
+    $("status").textContent = `Export failed: ${error.message}`;
+  }
+}
+
+$("export-svg").addEventListener("click", () => exportImage(() => {
   download("terraform-graph.svg", new Blob([standaloneSvg().text], { type: "image/svg+xml" }));
-});
-$("export-png").addEventListener("click", async () => {
+}));
+$("export-png").addEventListener("click", () => exportImage(async () => {
   const { text, width, height } = standaloneSvg();
   const image = new Image();
   image.src = URL.createObjectURL(new Blob([text], { type: "image/svg+xml" }));
@@ -499,8 +582,10 @@ $("export-png").addEventListener("click", async () => {
   canvas.height = Math.ceil(height * scale);
   canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
   URL.revokeObjectURL(image.src);
-  canvas.toBlob((blob) => download("terraform-graph.png", blob), "image/png");
-});
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+  if (!blob) throw new Error("the image is too large for this browser");
+  download("terraform-graph.png", blob);
+}));
 
 // The whole drawing, not just what is zoomed into, with the stylesheet written into it.
 // Attributes rather than style="", which the Content-Security-Policy would block.

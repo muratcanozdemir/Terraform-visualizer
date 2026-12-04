@@ -9,15 +9,15 @@ and checks their hashes.
 
 ## Use
 
-Choose a `.tfstate` file. For remote state, run `terraform state pull > my.tfstate`
+Open a `.tfstate` file. For remote state, run `terraform state pull > my.tfstate`
 first, and delete the file afterwards: it can contain secrets.
 
 ## Views
 
 - **Overview and drill-down:** modules are single boxes; click one to open it.
 - **Layered flow, graph, dependency matrix:** three views of the same level. The first
-  two hide dependencies already implied by a longer path unless you untick the box.
-- **Drift diff:** choose an older state, then a newer one under "Compare with".
+  two hide dependencies already implied by a longer path unless you turn on **All edges**.
+- **Drift diff:** open the older state, press **Open another**, then **Add newer state**.
 - **Plan:** choose the output of `terraform show -json plan.out`. Dependencies that run only
   through `local` values are not recorded in it for new resources.
 
@@ -28,7 +28,7 @@ memory.
 
 ### Reviewing changes
 
-For a diff or plan, a table under the graph lists every change, can be filtered and
+For a diff or plan, the **Changes** tab lists every change, can be filtered and
 sorted, and downloads as Markdown. Click a resource to see its blast radius: everything
 that depends on it, by module. The **risk** column is a hint from the resource type
 alone: `data loss` when stateful resources are removed or replaced, `access` for changes
