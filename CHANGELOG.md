@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.3.0](https://github.com/muratcanozdemir/Terraform-visualizer/compare/v0.2.0...v0.3.0) (2026-12-04)
+
+
+### Features
+
+* add drift report, risk flags, blast radius, CI drift check and image export ([#11](https://github.com/muratcanozdemir/Terraform-visualizer/issues/11)) ([b20b22d](https://github.com/muratcanozdemir/Terraform-visualizer/commit/b20b22deb8022464dca3eedb33de00a67402b5a1))
+* add preprocess command for states too large for the browser ([#8](https://github.com/muratcanozdemir/Terraform-visualizer/issues/8)) ([2fd0589](https://github.com/muratcanozdemir/Terraform-visualizer/commit/2fd05890e5b917e11cefe00f84b5d037f6f4be02))
+* compare provider upgrades, flag risk from values, and link the title home ([#14](https://github.com/muratcanozdemir/Terraform-visualizer/issues/14)) ([c6ecbd0](https://github.com/muratcanozdemir/Terraform-visualizer/commit/c6ecbd046862d721f5a05d726ebacb16211adf4a))
+* rework the interface into start screen, tabs and side panel, and harden export ([#13](https://github.com/muratcanozdemir/Terraform-visualizer/issues/13)) ([9797af5](https://github.com/muratcanozdemir/Terraform-visualizer/commit/9797af5dd51f54bb0ff99fb7bdbd40fc97c63b29))
+* serve D3 and Pyodide from the site and test it in a browser ([#10](https://github.com/muratcanozdemir/Terraform-visualizer/issues/10)) ([d6c25bc](https://github.com/muratcanozdemir/Terraform-visualizer/commit/d6c25bcf15b6379504fa836e21a6b1bca3a24ec7))
+
+
+### Bug Fixes
+
+* handle states with hundreds of thousands of resources ([#7](https://github.com/muratcanozdemir/Terraform-visualizer/issues/7)) ([2c15cf0](https://github.com/muratcanozdemir/Terraform-visualizer/commit/2c15cf03be2cec73353127bc1273b8baad60eef8))
+
 ## [0.2.0](https://github.com/muratcanozdemir/Terraform-visualizer/compare/v0.1.0...v0.2.0) (2026-12-04)
 
 
