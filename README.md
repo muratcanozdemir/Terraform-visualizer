@@ -18,13 +18,41 @@ first, and delete the file afterwards: it can contain secrets.
 - **Layered flow, graph, dependency matrix:** three views of the same level. The first
   two hide dependencies already implied by a longer path unless you untick the box.
 - **Drift diff:** choose an older state, then a newer one under "Compare with".
-- **Plan:** choose the output of `terraform show -json plan.out`. Dependencies of
-  resources that do not exist yet are not drawn.
+- **Plan:** choose the output of `terraform show -json plan.out`. Dependencies that run only
+  through `local` values are not recorded in it for new resources.
 
 Large states: a level with more than 300 nodes is grouped by resource type, and
 "Find resource" jumps to any resource and its direct neighbours. Processing runs in a
 background worker and can be cancelled. Very large files can still exceed the browser's
 memory.
+
+### Reviewing changes
+
+For a diff or plan, a table under the graph lists every change, can be filtered and
+sorted, and downloads as Markdown. Click a resource to see its blast radius: everything
+that depends on it, by module. The **risk** column is a hint from the resource type
+alone: `data loss` when stateful resources are removed or replaced, `access` for changes
+to security groups, IAM, policies and the like. The graph exports as SVG or PNG.
+
+### Drift check in CI
+
+    terraform plan -out=plan.bin
+    terraform show -json plan.bin > plan.json
+    uvx terraform-state-visualizer drift plan.json -o drift.md
+
+The exit status is 2 when something changed outside Terraform. Use `--fail-on changes`,
+`risk` or `never` to change that. In GitHub Actions:
+
+    - run: uvx terraform-state-visualizer drift plan.json -o drift.md
+    - if: always() && hashFiles('drift.md') != ''
+      run: cat drift.md >> "$GITHUB_STEP_SUMMARY"
+    - if: always() && github.event_name == 'pull_request' && hashFiles('drift.md') != ''
+      run: gh pr comment ${{ github.event.pull_request.number }} --body-file drift.md
+      env:
+        GH_TOKEN: ${{ github.token }}
+
+The last step needs `pull-requests: write`. Plan files contain secrets: do not upload
+them as artifacts.
 
 ### States too large for the browser
 
@@ -37,8 +65,8 @@ Comparing two states needs more memory, as it keeps a hash of every attribute.:
     terraform state pull | uvx terraform-state-visualizer preprocess - -o prod.graph.json
 
 The graph file holds resource addresses, dependencies and changed attribute names, but
-no attribute values. Addresses can still be sensitive. Plan files are not supported by
-this command.
+no attribute values. Addresses can still be sensitive. The command also accepts plan
+JSON, which it reads whole.
 
 Diffs list the names of changed attributes, never their values. The example states are
 fictitious; regenerate them with `uv run python scripts/make_examples.py`.

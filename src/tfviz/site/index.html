@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <!-- connect-src blocks sending the state file to any other origin -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; worker-src blob:; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob:; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; worker-src blob:; style-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Terraform State Visualizer</title>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -30,6 +30,8 @@
       </label>
       <label><input type="checkbox" id="hide-implied" checked> Hide implied dependencies</label>
       <label id="only-changes-label" hidden><input type="checkbox" id="only-changes"> Only changes and neighbours</label>
+      <button type="button" id="export-svg" disabled>Export SVG</button>
+      <button type="button" id="export-png" disabled>Export PNG</button>
     </div>
     <div class="row">
       <label>Find resource <input type="search" id="search" list="matches" autocomplete="off" size="50" disabled></label>
@@ -42,6 +44,35 @@
     <p id="details"></p>
   </header>
   <svg id="graph" viewBox="0 0 1200 800" aria-label="Resource dependency visualization"></svg>
+  <section id="report" aria-label="Changes" hidden>
+    <h2>Changes</h2>
+    <div class="row">
+      <label>Filter <input type="search" id="report-text" placeholder="address, attribute or risk"></label>
+      <label>Status
+        <select id="report-status">
+          <option value="">All</option>
+          <option>added</option>
+          <option>changed</option>
+          <option>replaced</option>
+          <option>removed</option>
+          <option>drifted</option>
+        </select>
+      </label>
+      <button type="button" id="report-download">Download Markdown</button>
+      <span id="report-count"></span>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th><button type="button" data-sort="id">Resource</button></th>
+          <th><button type="button" data-sort="status">Status</button></th>
+          <th><button type="button" data-sort="risk">Risk</button></th>
+          <th>Changed attributes</th>
+        </tr>
+      </thead>
+      <tbody id="report-rows"></tbody>
+    </table>
+  </section>
   <script src="vendor/d3.min.js"></script>
   <script src="app.js"></script>
 </body>

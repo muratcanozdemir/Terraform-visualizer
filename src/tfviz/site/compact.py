@@ -22,8 +22,8 @@ def encode(graph: dict, kind: str) -> dict:
             node["id"].rsplit(".", 1)[1],
             node["instances"],
         ]
-        if kind == "diff":
-            row += [node["status"], node["changes"]]
+        if kind != "state":
+            row += [node["status"], node["changes"], int(node["drift"])]
         nodes.append(row)
     edges = []
     for edge in graph["edges"]:
@@ -61,14 +61,14 @@ def decode(data: dict) -> tuple[dict, str]:
                 "mode": mode,
                 "instances": instances,
             }
-            if kind == "diff":
-                node["status"], node["changes"] = change
-                node["drift"] = False
+            if kind != "state":
+                node["status"], node["changes"], *drift = change
+                node["drift"] = bool(drift and drift[0])
             nodes.append(node)
         edges = []
         for source, target, *status in data["edges"]:
             edge = {"source": nodes[source]["id"], "target": nodes[target]["id"]}
-            if kind == "diff":
+            if kind != "state":
                 edge["status"] = status[0] if status else "unchanged"
             edges.append(edge)
     except (KeyError, IndexError, TypeError, ValueError) as error:

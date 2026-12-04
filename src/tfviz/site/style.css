@@ -31,3 +31,8 @@ rect.cell { fill: #5c4ee5; }
 .dim { opacity: .12; }
 #arrow path { fill: #999; }
 .swatch-box { display: inline-block; vertical-align: middle; margin: 0 .3rem 0 .8rem; }
+#report { max-width: 1200px; margin: 1rem auto; }
+#report table { width: 100%; border-collapse: collapse; background: #fff; font-size: .85rem; }
+#report th, #report td { border: 1px solid #ddd; padding: .3rem .5rem; text-align: left; vertical-align: top; }
+#report td { overflow-wrap: anywhere; }
+#report button[data-sort], #report td button { border: 0; background: none; color: #4636c9; cursor: pointer; padding: 0; font: inherit; text-align: left; }
