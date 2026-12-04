@@ -13,11 +13,17 @@ terraform-state-visualizer = "tfviz.__main__:main"
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
+[tool.hatch.build]
+# Downloaded by scripts/vendor.py; ignored by git but shipped in releases
+artifacts = ["src/tfviz/site/vendor/*"]
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/tfviz"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Browser tests need extra setup; run them with "make e2e"
+addopts = "--ignore=tests/e2e"
 
 [tool.ruff]
 line-length = 100
@@ -26,4 +32,7 @@ line-length = 100
 dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.6",
+]
+e2e = [
+    "playwright>=1.65.3",
 ]

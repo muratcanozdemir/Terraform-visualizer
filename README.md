@@ -3,7 +3,9 @@
 Draws the resource dependency graph of a Terraform state file (format v4).
 
 It is a static site: the Python parser runs in your browser through Pyodide, and the
-state file is not uploaded anywhere. D3 and Pyodide are loaded from jsDelivr.
+state file is not uploaded anywhere. D3 and Pyodide are served from the site itself, so
+the page contacts no other origin. They are not kept in git: `make vendor` downloads them
+and checks their hashes.
 
 ## Use
 
@@ -59,3 +61,8 @@ release-please keeps a release pull request open, based on
 [Conventional Commits](https://www.conventionalcommits.org/) (`fix:`, `feat:`).
 Merging it tags the release and uploads the package to PyPI through trusted publishing
 (workflow `ci.yaml`, environment `pypi`), so no API token is needed.
+
+## Third-party code
+
+Releases and the hosted site include [D3](https://github.com/d3/d3) (ISC licence) and
+[Pyodide](https://github.com/pyodide/pyodide) (MPL-2.0), unmodified.

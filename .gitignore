@@ -1,5 +1,6 @@
 .venv
 build/
+src/tfviz/site/vendor/
 dist/
 __pycache__/
 .pytest_cache/
