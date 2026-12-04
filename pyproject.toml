@@ -1,6 +1,6 @@
 [project]
 name = "terraform-state-visualizer"
-version = "0.3.0"
+version = "0.3.1"
 description = "Browser-based dependency graph for Terraform state files"
 readme = "README.md"
 requires-python = ">=3.12"
