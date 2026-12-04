@@ -4,8 +4,6 @@ on:
   pull_request:
   push:
     branches: [main]
-  release:
-    types: [published]
 
 permissions:
   contents: read
@@ -39,9 +37,24 @@ jobs:
       - id: deploy
         uses: actions/deploy-pages@v4
 
-  pypi:
-    if: github.event_name == 'release'
+  # Releases made with GITHUB_TOKEN do not trigger workflows, so publishing is chained here
+  release-please:
+    if: github.event_name == 'push'
     needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+    steps:
+      - id: release
+        uses: googleapis/release-please-action@v4
+
+  pypi:
+    if: needs.release-please.outputs.release_created == 'true'
+    needs: release-please
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
