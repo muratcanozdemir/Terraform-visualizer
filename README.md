@@ -19,6 +19,11 @@ first, and delete the file afterwards: it can contain secrets.
 - **Plan:** choose the output of `terraform show -json plan.out`. Dependencies of
   resources that do not exist yet are not drawn.
 
+Large states: a level with more than 300 nodes is grouped by resource type, and
+"Find resource" jumps to any resource and its direct neighbours. Processing runs in a
+background worker and can be cancelled. Very large files can still exceed the browser's
+memory.
+
 Diffs list the names of changed attributes, never their values. The example states are
 fictitious; regenerate them with `uv run python scripts/make_examples.py`.
 

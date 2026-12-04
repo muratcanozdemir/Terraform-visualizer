@@ -3,10 +3,16 @@ const HEIGHT = 800;
 const STATUSES = ["added", "changed", "replaced", "removed", "drifted"];
 const SYMBOLS = { added: "+", changed: "~", replaced: "±", removed: "−", drifted: "≠" };
 const PYTHON_FILES = ["parser_core.py", "diff.py", "views.py", "bridge.py"];
+const CONTROLS = ["state-file", "other-file", "example-state", "example-diff"];
 
 const $ = (id) => document.getElementById(id);
 const svg = d3.select("#graph");
-let python;
+let worker;
+let pending = new Map();
+let nextId = 0;
+let kindOf = ""; // narrow the module to one resource type
+let focus = ""; // or show one resource and its neighbours
+let latest = 0; // ignore replies to views that have been superseded
 let simulation;
 let current; // the view being shown
 let path = "";
@@ -19,13 +25,44 @@ async function fetchText(url) {
   return response.text();
 }
 
+function call(method, ...args) {
+  return new Promise((resolve, reject) => {
+    const id = ++nextId;
+    pending.set(id, { resolve, reject });
+    worker.postMessage({ id, method, args });
+  });
+}
+
+function stopWorker(reason) {
+  if (worker) worker.terminate();
+  worker = undefined;
+  for (const { reject } of pending.values()) reject(new Error(reason));
+  pending = new Map();
+}
+
 async function start() {
-  const runtime = await loadPyodide();
-  const sources = await Promise.all(PYTHON_FILES.map(fetchText));
-  sources.forEach((source, i) => runtime.FS.writeFile(PYTHON_FILES[i], source));
-  python = runtime.pyimport("bridge");
-  for (const id of ["state-file", "other-file", "example-state", "example-diff"]) $(id).disabled = false;
+  for (const id of [...CONTROLS, "search"]) $(id).disabled = true;
+  const [code, ...sources] = await Promise.all(["worker.js", ...PYTHON_FILES].map(fetchText));
+  const url = URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
+  worker = new Worker(url);
+  worker.onmessage = ({ data }) => {
+    const waiting = pending.get(data.id);
+    pending.delete(data.id);
+    if (!waiting) return;
+    if (data.error) waiting.reject(new Error(data.error));
+    else waiting.resolve(data.result);
+  };
+  worker.onerror = (event) => stopWorker(event.message || "The Python worker stopped.");
+  await call("start", { sources: Object.fromEntries(PYTHON_FILES.map((name, i) => [name, sources[i]])) });
+  for (const id of CONTROLS) $(id).disabled = false;
   $("status").textContent = "Choose a file or open an example.";
+}
+
+// A Python traceback ends with the line that explains the failure
+function explain(error) {
+  const last = error.message.trim().split("\n").pop();
+  if (/MemoryError|RangeError|out of memory|allocation failed/i.test(last)) return "This file is too large to process in the browser.";
+  return last.replace(/^[\w.]*StateError: /, "");
 }
 
 function reset() {
@@ -34,26 +71,40 @@ function reset() {
   svg.selectAll("*").remove();
 }
 
-function open(text, other) {
+function unload() {
+  loaded = false;
+  latest += 1;
+  reset();
+  $("breadcrumbs").replaceChildren();
+  $("legend").replaceChildren();
+  $("details").textContent = "";
+  $("search").value = "";
+  $("search").disabled = true;
+}
+
+async function open(...files) {
+  unload();
+  const size = files.reduce((sum, file) => sum + file.size, 0) / 1e6;
+  $("status").textContent = size < 1 ? "Processing…" : `Processing ${size.toFixed(0)} MB…`;
+  $("cancel").hidden = false;
+  for (const id of CONTROLS) $(id).disabled = true;
   try {
-    const info = JSON.parse(other === undefined ? python.load(text) : python.load(text, other));
+    const info = JSON.parse(await call("load", ...files));
     loaded = true;
-    path = "";
+    path = kindOf = focus = "";
     const counts = STATUSES.filter((s) => info.summary[s]).map((s) => `${info.summary[s]} ${s}`);
     $("status").textContent = `${info.resources} resources, ${info.dependencies} dependencies.`
       + (info.kind === "state" ? "" : ` ${counts.join(", ") || "No changes"}.`);
     $("only-changes-label").hidden = info.kind === "state";
     $("only-changes").checked = false;
+    $("search").disabled = false;
     drawLegend(info.kind);
-    render();
+    await render();
   } catch (error) {
-    loaded = false;
-    reset();
-    $("breadcrumbs").replaceChildren();
-    $("legend").replaceChildren();
-    $("details").textContent = "";
-    // A Python traceback ends with the line that explains the failure
-    $("status").textContent = error.message.trim().split("\n").pop().replace(/^[\w.]*StateError: /, "");
+    $("status").textContent = explain(error);
+  } finally {
+    $("cancel").hidden = true;
+    if (worker) for (const id of CONTROLS) $(id).disabled = false;
   }
 }
 
@@ -68,10 +119,20 @@ function drawLegend(kind) {
   }
 }
 
-function render() {
+async function render() {
   if (!loaded) return;
+  const ticket = ++latest;
+  let reply;
+  try {
+    reply = await call("view", path, $("only-changes").checked, kindOf, focus);
+  } catch (error) {
+    if (ticket === latest) $("status").textContent = explain(error);
+    return;
+  }
+  if (ticket !== latest) return;
   reset();
-  current = JSON.parse(python.view(path, $("only-changes").checked));
+  current = JSON.parse(reply);
+  path = current.path;
   drawBreadcrumbs();
   const byId = new Map(current.nodes.map((n) => [n.id, n]));
   ({ graph: drawGraph, layers: drawLayers, matrix: drawMatrix })[$("view").value](byId);
@@ -86,9 +147,10 @@ function drawBreadcrumbs() {
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = name;
-    button.addEventListener("click", () => { path = target; render(); });
+    button.addEventListener("click", () => { path = target; kindOf = focus = ""; render(); });
     return i ? ["/", button] : [button];
   }));
+  if (kindOf || focus) $("breadcrumbs").append(`/ ${kindOf || `around ${focus.split(".").slice(-2).join(".")}`}`);
 }
 
 function statusClass(node) {
@@ -97,19 +159,20 @@ function statusClass(node) {
   if (!found.length) return "";
   // A module counts as added or removed only if everything in it was
   const [only] = found;
-  const whole = node.counts[only] === node.members.length;
+  const whole = node.counts[only] === node.size;
   return found.length === 1 && (whole || only === "drifted") ? only : "changed";
 }
 
 // The full address is in the tooltip and the details line
 function title(node) {
+  if (node.kind === "group") return node.label;
   return node.kind === "module" ? node.label.replace(/^module\./, "") : node.label.split(".").pop();
 }
 
 function badge(node) {
-  if (node.kind === "module") {
+  if (node.kind !== "resource") {
     const changes = STATUSES.filter((s) => node.counts[s]).map((s) => `${SYMBOLS[s]}${node.counts[s]}`);
-    return [`${node.members.length} res`, ...changes].join(" ");
+    return [`${node.size} res`, ...changes].join(" ");
   }
   const marks = [node.mode === "data" ? `data.${node.type}` : node.type];
   if (node.instances > 1) marks.push(`×${node.instances}`);
@@ -120,22 +183,34 @@ function badge(node) {
 
 function clearSelection() {
   highlight(null);
-  $("details").textContent = current.nodes.length
-    ? "Click a module to open it, or a resource to trace what it depends on and what depends on it."
+  const hint = current.nodes.length
+    ? "Click a module or type group to open it, or a resource to trace what it depends on and what depends on it."
     : "Nothing to show here.";
+  $("details").textContent = current.hidden
+    ? `Showing ${current.nodes.length} of ${current.nodes.length + current.hidden}; search to reach the others. ${hint}`
+    : hint;
 }
 
-function select(node) {
+async function select(node) {
   if (node.kind === "module") {
     path = node.id;
+    kindOf = focus = "";
     render();
     return;
   }
-  const { ancestors, descendants } = JSON.parse(python.trace(node.id));
-  const related = new Set([node.id, ...ancestors, ...descendants]);
-  highlight(node.id, (n) => n.members.some((m) => related.has(m)));
-  const parts = [`${node.id} (${node.instances} instance(s)). Upstream: ${ancestors.length}, `
-    + `downstream: ${descendants.length}.`];
+  if (node.kind === "group") {
+    path = node.module;
+    kindOf = node.type;
+    focus = "";
+    render();
+    return;
+  }
+  const ticket = latest;
+  const { ancestors, descendants, related } = JSON.parse(await call("trace", node.id));
+  if (ticket !== latest) return;
+  const keys = new Set(related);
+  highlight(node.id, (n) => keys.has(n.id));
+  const parts = [`${node.id} (${node.instances} instance(s)). Upstream: ${ancestors}, downstream: ${descendants}.`];
   if (STATUSES.includes(node.status)) parts.push(`Status: ${node.status}.`);
   if (node.drift) parts.push("Changed outside Terraform.");
   if (node.changes?.length) parts.push(`Changed attributes: ${node.changes.join(", ")}.`);
@@ -164,9 +239,9 @@ function addArrow() {
 
 function drawNodes(root, nodes) {
   const node = root.append("g").selectAll("g").data(nodes).join("g")
-    .attr("class", (d) => ["node", d.kind, d.mode, d.external ? "external" : statusClass(d)].join(" "))
+    .attr("class", (d) => ["node", d.kind === "group" ? "module group" : d.kind, d.mode, d.external ? "external" : statusClass(d)].join(" "))
     .on("click", (event, d) => { event.stopPropagation(); select(d); });
-  node.filter((d) => d.kind === "module").append("rect")
+  node.filter((d) => d.kind !== "resource").append("rect")
     .attr("x", -12).attr("y", -10).attr("width", 24).attr("height", 20).attr("rx", 4);
   node.filter((d) => d.kind === "resource").append("circle").attr("r", 8);
   node.append("title").text((d) => d.id);
@@ -273,11 +348,11 @@ function drawMatrix(byId) {
   cell.append("title").text((d) => `${d.target} depends on ${d.source} (${d.weight})`);
   const heading = (transform) => {
     const label = root.append("g").selectAll("g").data(order).join("g")
-      .attr("class", (d) => `node ${d.kind} ${statusClass(d)}`)
+      .attr("class", (d) => `node ${d.kind === "group" ? "module group" : d.kind} ${statusClass(d)}`)
       .attr("transform", transform)
       .on("click", (event, d) => { event.stopPropagation(); select(d); });
     label.append("text").attr("class", "cell-label").attr("text-anchor", "end").attr("x", -6).attr("y", 4)
-      .text((d) => `${d.kind === "module" ? "▣ " : ""}${d.label} ${SYMBOLS[statusClass(d)] ?? ""}`);
+      .text((d) => `${d.kind === "resource" ? "" : "▣ "}${d.label} ${SYMBOLS[statusClass(d)] ?? ""}`);
     return label;
   };
   const rows = heading((d, i) => `translate(${LABEL},${LABEL + i * SIZE + SIZE / 2})`);
@@ -288,10 +363,9 @@ function drawMatrix(byId) {
   };
 }
 
-async function readInputs() {
+function readInputs() {
   const [file, other] = [$("state-file").files[0], $("other-file").files[0]];
-  if (!file) return;
-  open(await file.text(), other ? await other.text() : undefined);
+  if (file) open(...(other ? [file, other] : [file]));
 }
 
 $("state-file").addEventListener("change", () => {
@@ -303,11 +377,28 @@ $("view").addEventListener("change", render);
 $("only-changes").addEventListener("change", render);
 $("hide-implied").addEventListener("change", render);
 
+let matches = [];
+$("search").addEventListener("input", async () => {
+  const text = $("search").value;
+  if (matches.includes(text)) {
+    focus = text;
+    kindOf = "";
+    await render();
+    const found = current.nodes.find((n) => n.id === text);
+    if (found) select(found);
+    return;
+  }
+  const found = JSON.parse(await call("search", text));
+  if (text !== $("search").value) return;
+  matches = found;
+  $("matches").replaceChildren(...found.map((address) => new Option(address, address)));
+});
+
 async function example(...names) {
   try {
-    const texts = await Promise.all(names.map((name) => fetchText(`examples/${name}`)));
+    const files = await Promise.all(names.map(async (name) => new Blob([await fetchText(`examples/${name}`)])));
     $("state-file").value = $("other-file").value = "";
-    open(...texts);
+    await open(...files);
   } catch (error) {
     $("status").textContent = error.message;
   }
@@ -316,6 +407,19 @@ async function example(...names) {
 $("example-state").addEventListener("click", () => example("platform.tfstate"));
 $("example-diff").addEventListener("click", () => example("platform.tfstate", "platform-drifted.tfstate"));
 
-start().catch((error) => {
-  $("status").textContent = `Could not start: ${error.message}`;
+function boot() {
+  start().catch((error) => {
+    $("status").textContent = `Could not start: ${error.message}`;
+  });
+}
+
+// Python cannot be interrupted, so cancelling replaces the worker
+$("cancel").addEventListener("click", () => {
+  stopWorker("Cancelled.");
+  unload();
+  $("cancel").hidden = true;
+  $("state-file").value = $("other-file").value = "";
+  boot();
 });
+
+boot();

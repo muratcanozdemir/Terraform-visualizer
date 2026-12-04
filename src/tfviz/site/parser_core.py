@@ -36,7 +36,11 @@ def parse_state(text: str) -> dict:
 
     An edge points from a dependency to the resource that depends on it.
     """
-    state = load_json(text)
+    return graph_of(load_json(text))
+
+
+def graph_of(state) -> dict:
+    """Like parse_state, for already decoded JSON."""
     if not isinstance(state, dict) or state.get("version") != 4:
         raise StateError("Expected a Terraform state file with format version 4.")
 
@@ -71,26 +75,3 @@ def parse_state(text: str) -> dict:
         if source in nodes and source != target
     ]
     return {"nodes": list(nodes.values()), "edges": edges}
-
-
-def lineage(graph: dict, resource_id: str) -> dict:
-    """Return every transitive ancestor and descendant of a resource."""
-    return {
-        "ancestors": _reachable(graph["edges"], resource_id, "target", "source"),
-        "descendants": _reachable(graph["edges"], resource_id, "source", "target"),
-    }
-
-
-def _reachable(edges: list[dict], start: str, near: str, far: str) -> list[str]:
-    adjacent: dict[str, list[str]] = {}
-    for edge in edges:
-        adjacent.setdefault(edge[near], []).append(edge[far])
-    seen: set[str] = set()
-    stack = [start]
-    while stack:
-        for neighbour in adjacent.get(stack.pop(), []):
-            if neighbour not in seen:
-                seen.add(neighbour)
-                stack.append(neighbour)
-    seen.discard(start)
-    return sorted(seen)
