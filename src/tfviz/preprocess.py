@@ -8,13 +8,8 @@ from hashlib import blake2b
 from pathlib import Path
 
 import ijson
-
-SITE_DIR = Path(__file__).parent / "site"
-# The page's Python modules import each other by plain name, as they do in Pyodide
-sys.path.insert(0, str(SITE_DIR))
-
 from compact import encode
-from diff import diff_graphs, instances_of
+from diff import diff_graphs, instances_of, parse_plan
 from parser_core import StateError, graph_of
 
 
@@ -26,7 +21,10 @@ def preprocess(state: str, newer: str | None, output: str) -> str:
     if state == newer == "-":
         raise StateError("Only one input can come from standard input.")
 
-    if newer is None:
+    if newer is None and is_plan(state):
+        # Plans are read whole: their configuration section is needed all at once
+        graph, kind = parse_plan(read_text(state)), "plan"
+    elif newer is None:
         graph, kind = read_graph(state), "state"
     else:
         old_values: dict = {}
@@ -41,6 +39,25 @@ def preprocess(state: str, newer: str | None, output: str) -> str:
         f"{output}: {len(graph['nodes'])} resources, {len(graph['edges'])} dependencies, "
         f"{os.path.getsize(output) / 1e6:.1f} MB"
     )
+
+
+def read_text(source: str) -> str:
+    try:
+        data = sys.stdin.buffer.read() if source == "-" else Path(source).read_bytes()
+        return data.decode("utf-8-sig")
+    except UnicodeDecodeError as error:
+        raise StateError(f"{source}: not a UTF-8 text file: {error.reason}") from error
+
+
+def is_plan(source: str) -> bool:
+    """`terraform show -json` output starts with its format version."""
+    if source == "-":
+        head = sys.stdin.buffer.peek(200)
+    else:
+        with Path(source).open("rb") as file:
+            head = file.read(200)
+    head = head.removeprefix(b"\xef\xbb\xbf")
+    return head.lstrip(b"{ \r\n\t").startswith(b'"format_version"')
 
 
 def read_graph(source: str, fingerprints: dict | None = None) -> dict:

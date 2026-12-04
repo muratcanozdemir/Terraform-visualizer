@@ -2,7 +2,7 @@ const WIDTH = 1200;
 const HEIGHT = 800;
 const STATUSES = ["added", "changed", "replaced", "removed", "drifted"];
 const SYMBOLS = { added: "+", changed: "~", replaced: "±", removed: "−", drifted: "≠" };
-const PYTHON_FILES = ["parser_core.py", "compact.py", "diff.py", "views.py", "bridge.py"];
+const PYTHON_FILES = ["parser_core.py", "compact.py", "configuration.py", "diff.py", "views.py", "report.py", "bridge.py"];
 const CONTROLS = ["state-file", "other-file", "example-state", "example-diff"];
 
 const $ = (id) => document.getElementById(id);
@@ -83,6 +83,8 @@ function unload() {
   $("details").textContent = "";
   $("search").value = "";
   $("search").disabled = true;
+  $("report").hidden = true;
+  for (const id of ["export-svg", "export-png"]) $(id).disabled = true;
 }
 
 async function open(...files) {
@@ -102,7 +104,12 @@ async function open(...files) {
     $("only-changes").checked = false;
     $("search").disabled = false;
     drawLegend(info.kind);
+    $("report").hidden = info.kind === "state";
+    $("report-text").value = $("report-status").value = "";
+    sortBy = "risk";
+    sortReverse = false;
     await render();
+    if (info.kind !== "state") await drawReport();
   } catch (error) {
     $("status").textContent = explain(error);
   } finally {
@@ -139,6 +146,7 @@ async function render() {
   drawBreadcrumbs();
   const byId = new Map(current.nodes.map((n) => [n.id, n]));
   ({ graph: drawGraph, layers: drawLayers, matrix: drawMatrix })[$("view").value](byId);
+  for (const id of ["export-svg", "export-png"]) $(id).disabled = !current.nodes.length;
   clearSelection();
 }
 
@@ -209,7 +217,7 @@ async function select(node) {
     return;
   }
   const ticket = latest;
-  const { ancestors, descendants, related } = JSON.parse(await call("trace", node.id));
+  const { ancestors, descendants, related, blast } = JSON.parse(await call("trace", node.id));
   if (ticket !== latest) return;
   const keys = new Set(related);
   highlight(node.id, (n) => keys.has(n.id));
@@ -217,6 +225,11 @@ async function select(node) {
   if (STATUSES.includes(node.status)) parts.push(`Status: ${node.status}.`);
   if (node.drift) parts.push("Changed outside Terraform.");
   if (node.changes?.length) parts.push(`Changed attributes: ${node.changes.join(", ")}.`);
+  if (blast.total) {
+    const where = blast.modules.map((m) => `${m.module || "root"} (${m.count})`).join(", ");
+    const more = blast.other_modules ? ` and ${blast.other_modules} more modules` : "";
+    parts.push(`Blast radius: ${blast.total} resource(s), ${blast.direct} directly, in ${where}${more}.`);
+  }
   $("details").textContent = parts.join(" ");
 }
 
@@ -409,6 +422,110 @@ async function example(...names) {
 
 $("example-state").addEventListener("click", () => example("platform.tfstate"));
 $("example-diff").addEventListener("click", () => example("platform.tfstate", "platform-drifted.tfstate"));
+
+let sortBy = "risk";
+let sortReverse = false;
+let reportTicket = 0;
+const reportArgs = () => [$("report-text").value, $("report-status").value, sortBy, sortReverse];
+
+async function jump(address) {
+  focus = address;
+  kindOf = "";
+  await render();
+  const found = current.nodes.find((n) => n.id === address);
+  if (found) await select(found);
+}
+
+async function drawReport() {
+  const ticket = ++reportTicket;
+  const { total, rows } = JSON.parse(await call("report", ...reportArgs()));
+  if (ticket !== reportTicket) return;
+  $("report-count").textContent = rows.length < total
+    ? `Showing ${rows.length} of ${total} changes; filter to narrow.`
+    : `${total} change(s).`;
+  $("report-rows").replaceChildren(...rows.map((row) => {
+    const line = document.createElement("tr");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = row.id;
+    button.addEventListener("click", () => {
+      jump(row.id);
+      $("graph").scrollIntoView({ block: "nearest" });
+    });
+    const status = row.status + (row.drift && row.status !== "drifted" ? ", drifted" : "");
+    for (const content of [button, status, row.risk, row.changes.join(", ")]) {
+      const cell = document.createElement("td");
+      cell.append(content);
+      line.append(cell);
+    }
+    return line;
+  }));
+}
+
+function download(name, blob) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+$("report-text").addEventListener("input", drawReport);
+$("report-status").addEventListener("change", drawReport);
+for (const header of document.querySelectorAll("[data-sort]")) {
+  header.addEventListener("click", () => {
+    sortReverse = sortBy === header.dataset.sort && !sortReverse;
+    sortBy = header.dataset.sort;
+    drawReport();
+  });
+}
+$("report-download").addEventListener("click", async () => {
+  const text = await call("report_markdown", ...reportArgs());
+  download("terraform-changes.md", new Blob([text], { type: "text/markdown" }));
+});
+
+$("export-svg").addEventListener("click", () => {
+  download("terraform-graph.svg", new Blob([standaloneSvg().text], { type: "image/svg+xml" }));
+});
+$("export-png").addEventListener("click", async () => {
+  const { text, width, height } = standaloneSvg();
+  const image = new Image();
+  image.src = URL.createObjectURL(new Blob([text], { type: "image/svg+xml" }));
+  await image.decode();
+  // Browsers refuse very large canvases
+  const scale = Math.min(2, 8000 / Math.max(width, height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.ceil(width * scale);
+  canvas.height = Math.ceil(height * scale);
+  canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+  URL.revokeObjectURL(image.src);
+  canvas.toBlob((blob) => download("terraform-graph.png", blob), "image/png");
+});
+
+// The whole drawing, not just what is zoomed into, with the stylesheet written into it.
+// Attributes rather than style="", which the Content-Security-Policy would block.
+function standaloneSvg() {
+  const original = $("graph");
+  const box = original.querySelector(":scope > g").getBBox();
+  const pad = 20;
+  const [width, height] = [Math.ceil(box.width + pad * 2), Math.ceil(box.height + pad * 2)];
+  const copy = original.cloneNode(true);
+  const sources = original.querySelectorAll("*");
+  copy.querySelectorAll("*").forEach((element, i) => {
+    const style = getComputedStyle(sources[i]);
+    for (const name of ["fill", "stroke", "stroke-width", "stroke-dasharray", "opacity", "font-size", "font-family"]) {
+      element.setAttribute(name, style.getPropertyValue(name));
+    }
+    element.removeAttribute("class");
+  });
+  copy.querySelector(":scope > g").removeAttribute("transform");
+  copy.removeAttribute("id");
+  copy.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  copy.setAttribute("viewBox", `${box.x - pad} ${box.y - pad} ${width} ${height}`);
+  copy.setAttribute("width", width);
+  copy.setAttribute("height", height);
+  return { text: new XMLSerializer().serializeToString(copy), width, height };
+}
 
 function boot() {
   start().catch((error) => {

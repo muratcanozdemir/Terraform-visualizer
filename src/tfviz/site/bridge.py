@@ -6,6 +6,7 @@ import os
 from compact import decode, is_compact
 from diff import diff_states, parse_plan
 from parser_core import StateError, graph_of, load_json
+from report import changes, markdown
 from views import Index, layers, mark_implied
 
 _index = Index({"nodes": [], "edges": []})
@@ -75,9 +76,19 @@ def trace(resource_id: str) -> str:
             "ancestors": len(found["ancestors"]),
             "descendants": len(found["descendants"]),
             "related": sorted(related),
+            "blast": _index.blast_radius(resource_id),
         }
     )
 
 
 def search(text: str) -> str:
     return json.dumps(_index.search(text))
+
+
+def report(text: str, status: str, sort: str, reverse: bool, limit: int = 500) -> str:
+    rows = changes(_index.nodes.values(), text, status, sort, reverse)
+    return json.dumps({"total": len(rows), "rows": rows[:limit]})
+
+
+def report_markdown(text: str, status: str, sort: str, reverse: bool) -> str:
+    return markdown(changes(_index.nodes.values(), text, status, sort, reverse))

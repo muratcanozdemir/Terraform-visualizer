@@ -5,6 +5,7 @@ Only attribute names are reported, never values: they often hold secrets.
 
 import json
 
+from configuration import configured_edges
 from parser_core import StateError, address_of, graph_of, load_json, strip_indexes
 
 _ACTIONS = {
@@ -103,13 +104,10 @@ def parse_plan(text: str) -> dict:
                 node["status"] = "drifted"
 
         root = plan.get("prior_state", {}).get("values", {}).get("root_module", {})
-        edges = sorted(
-            {
-                (strip_indexes(source), target)
-                for target, source in _plan_dependencies(root)
-                if strip_indexes(source) in nodes and target in nodes
-            }
-        )
+        recorded = {(strip_indexes(source), target) for target, source in _plan_dependencies(root)}
+        # The configuration also covers resources that do not exist yet
+        recorded |= configured_edges(plan.get("configuration", {}).get("root_module", {}))
+        edges = sorted((s, t) for s, t in recorded if s in nodes and t in nodes)
     except (KeyError, TypeError, AttributeError) as error:
         raise StateError(f"Malformed plan file: {error!r}") from error
     return {

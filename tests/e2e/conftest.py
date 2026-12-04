@@ -4,8 +4,8 @@ from threading import Thread
 import pytest
 from playwright.sync_api import expect, sync_playwright
 
+from tfviz import SITE_DIR
 from tfviz.__main__ import create_server
-from tfviz.preprocess import SITE_DIR
 
 expect.set_options(timeout=60_000)
 

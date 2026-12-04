@@ -51,6 +51,21 @@ class Index:
             "descendants": _reachable(self.outgoing, address),
         }
 
+    def blast_radius(self, address: str, limit: int = 15) -> dict:
+        """Everything that depends on a resource, directly or not, counted by module."""
+        modules: dict[str, int] = {}
+        found = _reachable(self.outgoing, address)
+        for other in found:
+            module = self.nodes[other]["module"]
+            modules[module] = modules.get(module, 0) + 1
+        ranked = sorted(modules.items(), key=lambda item: (-item[1], item[0]))
+        return {
+            "total": len(found),
+            "direct": len({other for other, _ in self.outgoing.get(address, ())}),
+            "modules": [{"module": m, "count": c} for m, c in ranked[:limit]],
+            "other_modules": max(0, len(ranked) - limit),
+        }
+
     def search(self, text: str, limit: int = 20) -> list[str]:
         needle = text.strip().lower()
         if not needle:
