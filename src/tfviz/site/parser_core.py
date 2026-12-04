@@ -12,7 +12,23 @@ _INDEX = re.compile(r'\[(?:"(?:\\.|[^"\\])*"|\d+)\]')
 
 
 class StateError(ValueError):
-    """The input is not a Terraform state this tool understands."""
+    """The input is not a Terraform state or plan this tool understands."""
+
+
+def load_json(text: str):
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError as error:
+        raise StateError(f"Not valid JSON: {error}") from error
+
+
+def strip_indexes(address: str) -> str:
+    return _INDEX.sub("", address)
+
+
+def address_of(module: str, mode: str, kind: str, name: str) -> str:
+    parts = [module, "data" if mode == "data" else "", kind, name]
+    return ".".join(part for part in parts if part)
 
 
 def parse_state(text: str) -> dict:
@@ -20,10 +36,7 @@ def parse_state(text: str) -> dict:
 
     An edge points from a dependency to the resource that depends on it.
     """
-    try:
-        state = json.loads(text)
-    except json.JSONDecodeError as error:
-        raise StateError(f"Not valid JSON: {error}") from error
+    state = load_json(text)
     if not isinstance(state, dict) or state.get("version") != 4:
         raise StateError("Expected a Terraform state file with format version 4.")
 
@@ -32,10 +45,9 @@ def parse_state(text: str) -> dict:
         dependencies: dict[str, set[str]] = {}
         for resource in state["resources"]:
             # State "dependencies" use addresses without instance keys, so match that.
-            module = _INDEX.sub("", resource.get("module", ""))
+            module = strip_indexes(resource.get("module", ""))
             mode = resource["mode"]
-            parts = [module, "data" if mode == "data" else "", resource["type"], resource["name"]]
-            address = ".".join(part for part in parts if part)
+            address = address_of(module, mode, resource["type"], resource["name"])
             node = nodes.setdefault(
                 address,
                 {

@@ -11,12 +11,32 @@
 <body>
   <header>
     <h1>Terraform State Visualizer</h1>
-    <p>Your state file is processed in this browser tab and is not uploaded.</p>
-    <input type="file" id="state-file" accept=".tfstate,.json" disabled>
+    <p>Your files are processed in this browser tab and are not uploaded.</p>
+    <div class="row">
+      <label>State or plan JSON <input type="file" id="state-file" accept=".tfstate,.json" disabled></label>
+      <label>Compare with newer state <input type="file" id="other-file" accept=".tfstate,.json" disabled></label>
+    </div>
+    <div class="row">
+      <button type="button" id="example-state" disabled>Example: platform state</button>
+      <button type="button" id="example-diff" disabled>Example: drift diff</button>
+    </div>
+    <div class="row">
+      <label>View
+        <select id="view">
+          <option value="layers">Layered flow</option>
+          <option value="graph">Graph</option>
+          <option value="matrix">Dependency matrix</option>
+        </select>
+      </label>
+      <label><input type="checkbox" id="hide-implied" checked> Hide implied dependencies</label>
+      <label id="only-changes-label" hidden><input type="checkbox" id="only-changes"> Only changes and neighbours</label>
+    </div>
     <p id="status" role="status">Loading Python runtime…</p>
-    <p id="details">Click a resource to highlight what it depends on and what depends on it.</p>
+    <nav id="breadcrumbs" aria-label="Module path"></nav>
+    <p id="legend"></p>
+    <p id="details"></p>
   </header>
-  <svg id="graph" viewBox="0 0 1200 800" aria-label="Resource dependency graph"></svg>
+  <svg id="graph" viewBox="0 0 1200 800" aria-label="Resource dependency visualization"></svg>
   <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js" integrity="sha384-CjloA8y00+1SDAUkjs099PVfnY2KmDC2BZnws9kh8D/lX1s46w6EPhpXdqMfjK6i" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/pyodide/v0.28.3/full/pyodide.js"></script>
   <script src="app.js"></script>

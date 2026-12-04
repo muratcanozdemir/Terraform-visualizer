@@ -10,6 +10,18 @@ state file is not uploaded anywhere. D3 and Pyodide are loaded from jsDelivr.
 Choose a `.tfstate` file. For remote state, run `terraform state pull > my.tfstate`
 first, and delete the file afterwards: it can contain secrets.
 
+## Views
+
+- **Overview and drill-down:** modules are single boxes; click one to open it.
+- **Layered flow, graph, dependency matrix:** three views of the same level. The first
+  two hide dependencies already implied by a longer path unless you untick the box.
+- **Drift diff:** choose an older state, then a newer one under "Compare with".
+- **Plan:** choose the output of `terraform show -json plan.out`. Dependencies of
+  resources that do not exist yet are not drawn.
+
+Diffs list the names of changed attributes, never their values. The example states are
+fictitious; regenerate them with `uv run python scripts/make_examples.py`.
+
 ## Develop
 
     uv sync
