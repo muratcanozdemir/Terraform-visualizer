@@ -106,3 +106,14 @@ Merging it tags the release and uploads the package to PyPI through trusted publ
 
 Releases and the hosted site include [D3](https://github.com/d3/d3) (ISC licence) and
 [Pyodide](https://github.com/pyodide/pyodide) (MPL-2.0), unmodified.
+
+## Verifying a release
+
+Releases after 0.3.0 are built and published by this repository's CI with signed
+provenance. 0.3.0 and earlier have none. To check a downloaded file:
+
+```sh
+gh attestation verify terraform_state_visualizer-*.whl --repo muratcanozdemir/Terraform-visualizer
+```
+
+PyPI also shows the publishing workflow and commit on each file's page.
