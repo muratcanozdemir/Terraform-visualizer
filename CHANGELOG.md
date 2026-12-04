@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.1](https://github.com/muratcanozdemir/Terraform-visualizer/compare/v0.3.0...v0.3.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* add repository links to the package metadata ([#16](https://github.com/muratcanozdemir/Terraform-visualizer/issues/16)) ([fcfc538](https://github.com/muratcanozdemir/Terraform-visualizer/commit/fcfc538ba1b26f3bb6f0d43de7c3a41c619530c7))
+
+
+### Documentation
+
+* add a documentation site with screenshots, and shorten the README ([#18](https://github.com/muratcanozdemir/Terraform-visualizer/issues/18)) ([c9a39f5](https://github.com/muratcanozdemir/Terraform-visualizer/commit/c9a39f59e949e24661859da559d8782bbd92db17))
+
 ## [0.3.0](https://github.com/muratcanozdemir/Terraform-visualizer/compare/v0.2.0...v0.3.0) (2026-12-04)
 
 
