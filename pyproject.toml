@@ -3,6 +3,8 @@ name = "terraform-state-visualizer"
 version = "0.3.1"
 description = "Browser-based dependency graph for Terraform state files"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = ["ijson>=3.3"]
 

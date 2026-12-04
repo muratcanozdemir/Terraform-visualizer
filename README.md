@@ -23,3 +23,10 @@ uvx terraform-state-visualizer preprocess prod.tfstate -o prod.graph.json
 ```
 
 State and plan files can contain secrets. Handle them accordingly.
+
+## License
+
+[MIT](https://github.com/muratcanozdemir/Terraform-visualizer/blob/main/LICENSE)
+
+Versions 0.1.0 to 0.3.1 were published without a license file. They may also be
+used under the MIT License.
