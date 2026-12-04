@@ -3,7 +3,7 @@ let height = 800;
 const STATUSES = ["added", "changed", "replaced", "removed", "drifted"];
 const SYMBOLS = { added: "+", changed: "~", replaced: "±", removed: "−", drifted: "≠" };
 const PYTHON_FILES = ["parser_core.py", "compact.py", "configuration.py", "diff.py", "views.py", "report.py", "bridge.py"];
-const CONTROLS = ["state-file", "other-file", "example-state", "example-diff"];
+const CONTROLS = ["state-file", "other-file", "example-state", "example-diff", "example-upgrade"];
 
 const $ = (id) => document.getElementById(id);
 const svg = d3.select("#graph");
@@ -493,6 +493,7 @@ async function example(...names) {
 
 $("example-state").addEventListener("click", () => example("platform.tfstate"));
 $("example-diff").addEventListener("click", () => example("platform.tfstate", "platform-drifted.tfstate"));
+$("example-upgrade").addEventListener("click", () => example("upgrade-aws-v3.tfstate", "upgrade-aws-v5.tfstate"));
 
 let sortBy = "risk";
 let sortReverse = false;

@@ -54,7 +54,10 @@ def diff_graphs(before: dict, after: dict, old_attributes: dict, new_attributes:
             if old.keys() != new.keys():
                 names.add("(instances)")
             for key in old.keys() & new.keys():
-                names |= _changed_names(old[key], new[key])
+                # "+" and "-" mark attributes that one provider schema has and the other lacks
+                for name in _changed_names(old[key], new[key]):
+                    mark = "+" if name not in old[key] else "-" if name not in new[key] else ""
+                    names.add(mark + name)
             if old_sources.get(address) != new_sources.get(address):
                 names.add("(dependencies)")
             changes = sorted(names)
@@ -62,6 +65,7 @@ def diff_graphs(before: dict, after: dict, old_attributes: dict, new_attributes:
         node = new_nodes.get(address) or old_nodes[address]
         nodes.append({**node, "status": status, "changes": changes, "drift": False})
 
+    _mark_moves(nodes, old_attributes, new_attributes)
     edges = [
         {
             "source": source,
@@ -75,6 +79,32 @@ def diff_graphs(before: dict, after: dict, old_attributes: dict, new_attributes:
         for source, target in sorted(old_edges | new_edges)
     ]
     return {"nodes": nodes, "edges": edges}
+
+
+def _mark_moves(nodes: list[dict], old_attributes: dict, new_attributes: dict) -> None:
+    """Note where a removed resource seems to live on under another type, as when a
+    provider upgrade replaces one resource type with another.
+
+    Requires the same module, name and instance IDs, and exactly one candidate.
+    """
+
+    def identity(node: dict, instances: dict):
+        found = [attributes.get("id") for attributes in instances.get(node["id"], {}).values()]
+        if not found or None in found:
+            return None
+        return node["module"], node["id"].rsplit(".", 1)[1], tuple(sorted(map(repr, found)))
+
+    candidates: dict = {}
+    for node in nodes:
+        if node["status"] == "added" and (key := identity(node, new_attributes)):
+            candidates.setdefault(key, []).append(node)
+    for node in nodes:
+        if node["status"] != "removed" or not (key := identity(node, old_attributes)):
+            continue
+        matches = candidates.get(key, [])
+        if len(matches) == 1 and matches[0]["type"] != node["type"]:
+            node["changes"] = [f"(moved to {matches[0]['id']})"]
+            matches[0]["changes"] = [f"(moved from {node['id']})"]
 
 
 def parse_plan(text: str) -> dict:
@@ -194,4 +224,12 @@ def instances_of(resource: dict):
     )
     for instance in resource.get("instances", []):
         key = json.dumps([module, instance.get("index_key"), instance.get("deposed")])
-        yield address, key, instance.get("attributes") or {}
+        # The schema version rises when a provider changes how a resource is stored
+        yield (
+            address,
+            key,
+            {
+                **(instance.get("attributes") or {}),
+                "(schema version)": instance.get("schema_version", 0),
+            },
+        )
