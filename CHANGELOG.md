@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.3](https://github.com/muratcanozdemir/Terraform-visualizer/compare/v0.3.2...v0.3.3) (2026-12-12)
+
+
+### Documentation
+
+* use the shared project-site theme ([#22](https://github.com/muratcanozdemir/Terraform-visualizer/issues/22)) ([1c803bb](https://github.com/muratcanozdemir/Terraform-visualizer/commit/1c803bb5f231a70e440358b39a69b8da83794fbf))
+
 ## [0.3.2](https://github.com/muratcanozdemir/Terraform-visualizer/compare/v0.3.1...v0.3.2) (2026-12-04)
 
 
