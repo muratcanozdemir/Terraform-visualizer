@@ -46,6 +46,13 @@ jobs:
       - uses: astral-sh/setup-uv@v10.4.2
       # Built into the site here, so the pages are not part of the Python package
       - run: uv run --only-group docs sphinx-build -W -d build/doctrees docs src/tfviz/site/docs
+      # Only the hosted page loads the project sites' fonts. The packaged app stays self-contained.
+      - run: |
+          sed -i -e "s#style-src 'self'; #style-src 'self'; font-src 'self'; #" \
+            -e 's#<link rel="stylesheet" href="style.css">#<link rel="stylesheet" href="/theme/v1/fonts.css">\n  &#' \
+            src/tfviz/site/index.html
+          grep -q '/theme/v1/fonts.css' src/tfviz/site/index.html
+          grep -q "font-src 'self'" src/tfviz/site/index.html
       - uses: actions/upload-pages-artifact@v5
         with:
           path: src/tfviz/site

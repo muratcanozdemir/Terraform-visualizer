@@ -5,7 +5,10 @@ author = "Terraform State Visualizer contributors"
 extensions = ["myst_parser"]
 html_theme = "furo"
 # Shared look for all project sites.
-html_css_files = ["https://muratcanozdemir.github.io/theme/v1/fonts.css", "https://muratcanozdemir.github.io/theme/v1/bar.css"]
+html_css_files = [
+    "https://muratcanozdemir.github.io/theme/v1/fonts.css",
+    "https://muratcanozdemir.github.io/theme/v1/bar.css",
+]
 html_js_files = ["https://muratcanozdemir.github.io/theme/v1/bar.js"]
 _fonts = {
     "font-stack": '"IBM Plex Sans", system-ui, sans-serif',
